@@ -21,8 +21,8 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
   /** Links die Kalenderwoche, oben die Wochentage: Antippen ändert alle diese Tage gemeinsam. */
   function gitter(ym, knopf, gruppe) {
     const t = alleTage(ym).filter(d => wochentag(d) !== 7), h = heute();
-    const woche = d => `<button type="button" class="kopf-kw" data-a="${gruppe}" data-x="${ym}/w${kw(d)}" aria-label="Ganze KW ${kw(d)}">${kw(d)}</button>`;
-    return `<div class="cal"><span>KW</span>${WT.slice(0, 6).map((w, i) => `<button type="button" class="kopf-wt" data-a="${gruppe}" data-x="${ym}/t${i + 1}" aria-label="Alle ${w}e">${w.slice(0, 2)}</button>`).join('')}${woche(t[0])}${'<i></i>'.repeat(wochentag(t[0]) - 1)}${t.map((d, i) => (i && wochentag(d) === 1 ? woche(d) : '') + feld(d)).join('')}</div>`;
+    const zu = S.kal[ym] ? '' : ' disabled', woche = d => `<button type="button" class="kopf-kw"${zu} data-a="${gruppe}" data-x="${ym}/w${kw(d)}" aria-label="Ganze KW ${kw(d)}">${kw(d)}</button>`;
+    return `<div class="cal"><span>KW</span>${WT.slice(0, 6).map((w, i) => `<button type="button" class="kopf-wt"${zu} data-a="${gruppe}" data-x="${ym}/t${i + 1}" aria-label="Alle ${w}e">${w.slice(0, 2)}</button>`).join('')}${woche(t[0])}${'<i></i>'.repeat(wochentag(t[0]) - 1)}${t.map((d, i) => (i && wochentag(d) === 1 ? woche(d) : '') + feld(d)).join('')}</div>`;
     function feld(d) {
       const n = +d.slice(8), x = tag(d); if (!x) return `<i>${n}</i>`; if (!x.waehlbar) return `<i>${n}${d >= h ? '<small>Feiertag</small>' : x.zustand === 'frei' ? '' : `<span role="img" aria-label="${Z[x.zustand][2]}">${Z[x.zustand][1]}</span>`}</i>`; return knopf(d, n, x);
     }
