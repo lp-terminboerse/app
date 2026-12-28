@@ -218,7 +218,7 @@ addEventListener('hashchange', () => { besucht++; if ($('#dlg').open) $('#dlg').
 /* ---------- Start ---------- */
 // Bei offener App alle 20 Sekunden nachsehen, dazu beim Zurückkehren und wenn das Netz wieder da ist.
 const nachsehen = () => { if (document.visibilityState === 'visible' && !S.arbeitet && S.ich) laden(true); };
-setInterval(nachsehen, 20000); document.addEventListener('visibilitychange', nachsehen); addEventListener('online', () => (S.lage === 'keinNetz' ? laden() : nachsehen()));
+setInterval(nachsehen, 20000); addEventListener('offline', nachsehen); document.addEventListener('visibilitychange', nachsehen); addEventListener('online', () => (S.lage === 'keinNetz' ? laden() : nachsehen()));
 history.replaceState(null, '', location.pathname);
 laden();
 if ('serviceWorker' in navigator) {

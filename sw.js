@@ -1,6 +1,6 @@
 // Hält die Dateien der App bereit, damit sie schnell und auch ohne Netz startet. Antworten des Kerns werden nie zwischengespeichert.
 // Fremde Speicher auf derselben Adresse (Push-Test) bleiben unberührt: Aufgeräumt wird nur, was mit "lp-app-" beginnt.
-const VERSION = '1ab090eaa947', DATEIEN = ["","app.css","app.js","bilder/apple-touch-icon.png","bilder/icon-192.png","bilder/icon-512.png","config.js","datenschutz.js","fremd/auth.js","index.html","kern.js","manifest.webmanifest"]; // werden beim Veröffentlichen eingetragen
+const VERSION = '1b2366985ac0', DATEIEN = ["","app.css","app.js","bilder/apple-touch-icon.png","bilder/icon-192.png","bilder/icon-512.png","config.js","datenschutz.js","fremd/auth.js","index.html","kern.js","manifest.webmanifest"]; // werden beim Veröffentlichen eingetragen
 const SPEICHER = 'lp-app-' + VERSION, BASIS = new URL('./', self.location).href;
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(SPEICHER);
