@@ -1,6 +1,7 @@
 // Oberfläche. Zeigt, was der Kern antwortet; entschieden wird nur dort.
 import { befehl, codeAnfordern, codePruefen, abmelden, grundText } from './kern.js';
 import { TESTBETRIEB } from './config.js';
+import { kalender } from './kalender.js';
 import { FASSUNG, DATENSCHUTZ } from './datenschutz.js';
 
 const $ = s => document.querySelector(s);
@@ -10,7 +11,8 @@ const STATUS = { aktiv: ['v', '✅ aktiv'], wartend: ['w', '🕐 wartet auf Frei
 const NEU = () => ({ schritt: 0, name: '', telefon: '', klassen: ['A', 'B'], grund: '' });
 
 // ich: undefined = noch nicht geladen, null = angemeldet, aber noch keine Person
-let S = { lage: 'laden', ich: undefined, personen: [], reg: NEU(), form: {}, err: '', netz: false, arbeitet: false, warte: null, neueVersion: false };
+const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], gelesen: null });
+const S = { ...LEER(), lage: 'laden', err: '', arbeitet: false, warte: null, neueVersion: false };
 
 /* ---------- Bausteine ---------- */
 const btn = (t, a, x = '', c = '') => `<button type="button" class="btn ${c}" data-a="${a}" data-x="${esc(x)}">${t}</button>`;
@@ -25,9 +27,9 @@ const klDreh = (g, k) => KLASSEN.filter(q => (q === k) !== g.includes(q));
 const admin = () => S.ich?.status === 'aktiv' && (S.ich.rollen || []).includes('administrator');
 
 let tt; function toast(t) { $('#toast').textContent = t; clearTimeout(tt); tt = setTimeout(() => { $('#toast').textContent = ''; }, 4000); }
-let dlgJa = null;
-function frage(titel, text, ja, nein, f, rot) {
-  dlgJa = f; $('#dlg').innerHTML = `<div><h2 id="dh">${titel}</h2>${text}${btn(ja, 'dja', '', rot ? 'rot' : 'p')}${btn(nein, 'dnein')}</div>`;
+let dlgJa = null, dlgNein = null;
+function frage(titel, text, ja, nein, f, rot, fNein) {
+  dlgJa = f; dlgNein = fNein; $('#dlg').innerHTML = `<div><h2 id="dh">${titel}</h2>${text}${btn(ja, 'dja', '', rot ? 'rot' : 'p')}${btn(nein, 'dnein')}</div>`;
   if (!$('#dlg').open) $('#dlg').showModal();
 }
 
@@ -43,9 +45,11 @@ const iphoneImBrowser = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (
 let hinweisWeg = false;
 const homeHinweis = () => (iphoneImBrowser() && !hinweisWeg ? bub(`<h2>📱 Zuerst zum Home-Bildschirm hinzufügen</h2><p>Tippe auf das Teilen-Symbol und dann auf „Zum Home-Bildschirm“. Starte die App von dort und melde dich erst dann an. So musst du es nur einmal tun.</p><button type="button" class="lnk" data-a="hinweisWeg">Trotzdem hier anmelden</button>`) : '');
 
+const K = kalender({ S, bub, keys, btn, h1, err, esc, zeile, toast, frage, zeig: x => zeig(x), geh: x => geh(x), tue: f => tue(f), aendere: (n, w) => aendere(n, w), laden: x => laden(x), fehlerZeigen: () => fehlerZeigen() });
+
 /* ---------- Ansichten ---------- */
-const RUBRIK = { start: 'start', menue: 'menue', datenschutz: 'menue', einst: 'menue', name: 'menue', telefon: 'menue', klassen: 'menue', austritt: 'menue', verw: 'menue', person: 'menue' };
-const NAV = [['start', '📋', 'Start'], ['menue', '☰', 'Menü']];
+const RUBRIK = { ...K.RUBRIK, start: 'start', menue: 'menue', datenschutz: 'menue', einst: 'menue', name: 'menue', telefon: 'menue', klassen: 'menue', austritt: 'menue', verw: 'menue', person: 'menue' };
+const NAV = [['start', '📋', 'Start'], ['kalender', '📅', 'Kalender'], ['menue', '☰', 'Menü']];
 
 const VOR = { // vor der Freischaltung
   laden: () => bub('<p>Einen Moment …</p>'),
@@ -72,16 +76,18 @@ const VOR = { // vor der Freischaltung
 };
 
 const W = { // Ansichten für Freigeschaltete
+  ...K.W,
   start: () => {
     const w = S.personen.filter(p => p.status === 'wartend');
-    return bub(`${h1('Hallo ' + esc(S.ich.name.split(' ')[0]))}<div class="note v">✅ Du bist angemeldet und freigeschaltet.</div><p>Kalender, Abgeben und Übernehmen kommen in den nächsten Schritten dazu.</p>`)
+    return bub(`${h1('Hallo ' + esc(S.ich.name.split(' ')[0]))}<p>Trag im Kalender ein, wann du Zeit hast und wann du eingeteilt bist. Abgeben und Übernehmen kommen im nächsten Schritt dazu.</p>`)
+      + (S.vorschlaege.length ? bub(`<h2>Bitte prüfen</h2>${K.vorschlagZeilen()}`) : '') + keys(btn('📅 Zum Kalender', 'geh', 'kalender', 'p'))
       + (admin() && w.length ? bub(`<h2>Warten auf Freischaltung</h2>${w.map(personZeile).join('')}`) : '');
   },
-  menue: () => bub(zeile('geh', 'einst', '⚙️', 'Einstellungen', 'Name, Telefon, Klassen') + zeile('geh', 'datenschutz', '🔒', 'Datenschutz', 'Was gespeichert wird und wer es sieht')
+  menue: () => bub(zeile('geh', 'einst', '⚙️', 'Einstellungen', 'Name, Telefon, Klassen, leere Tage') + zeile('geh', 'datenschutz', '🔒', 'Datenschutz', 'Was gespeichert wird und wer es sieht')
     + (admin() ? zeile('geh', 'verw', '🛠', 'Verwaltung', 'Nur für Administratoren sichtbar') : '')) + keys(btn('Abmelden', 'abmelden'), btn('Austreten und Daten löschen', 'austritt', '', 'rot')),
   datenschutz: () => bub(h1('Datenschutz') + DATENSCHUTZ),
   einst: () => bub(`${h1('Einstellungen')}<dl><div><dt>Name</dt><dd>${esc(S.ich.name)}</dd></div><div><dt>Telefon</dt><dd>${esc(S.ich.telefon)}</dd></div><div><dt>Mail</dt><dd>${esc(S.ich.mail)}</dd></div><div><dt>Klassen</dt><dd>${(S.ich.klassen || []).join(', ')}</dd></div><div><dt>Leere Tage im Kalender</dt><dd>${esc(S.ich.grundeinstellung)}</dd></div></dl>
-    <p class="sm mut">Die Mailadresse lässt sich derzeit nicht ändern.</p>`) + keys(btn('Name ändern', 'aendern', 'name'), btn('Telefon ändern', 'aendern', 'telefon'), btn('Klassen ändern', 'aendern', 'klassen')),
+    <p class="sm mut">Die Mailadresse lässt sich derzeit nicht ändern.</p>`) + keys(btn('Name ändern', 'aendern', 'name'), btn('Telefon ändern', 'aendern', 'telefon'), btn('Klassen ändern', 'aendern', 'klassen'), btn(S.ich.grundeinstellung === 'gesperrt' ? '⬜ Leere Tage auf frei stellen' : '⛔ Leere Tage sperren', 'grund')),
   name: () => bub(`${h1('Name ändern')}<form data-f="name" novalidate>${feld('name', 'Vor- und Nachname', S.form.name, 'autocomplete="name" maxlength="100"')}${err()}<button class="btn p">Speichern</button></form>`),
   telefon: () => bub(`${h1('Telefon ändern')}<form data-f="telefon" novalidate>${feld('telefon', 'Telefonnummer', S.form.telefon, 'type="tel" autocomplete="tel" maxlength="40"')}${err()}<button class="btn p">Speichern</button></form>`),
   klassen: () => bub(`${h1('Welche Klassen prüfst du?')}<p>Mindestens eine ist Pflicht.</p>${klWahl(S.form.klassen || [], 'klDreh')}${err()}`) + keys(btn('Speichern', 'klSpeichern', '', 'p')),
@@ -107,7 +113,7 @@ function zeig(neuerOrt) {
     ${drin ? `<nav class="nav" aria-label="Hauptmenü">${NAV.map(n => `<button type="button" data-a="geh" data-x="${n[0]}" ${RUBRIK[v] === n[0] ? 'aria-current="page"' : ''}><span aria-hidden="true">${n[1]}</span>${n[2]}</button>`).join('')}</nav>` : ''}`;
   if (html === zuletzt) return;
   // Beim Neuzeichnen bleiben Eingaben und Cursor erhalten.
-  const f = document.activeElement?.id, werte = neuerOrt ? {} : Object.fromEntries([...document.querySelectorAll('#app input')].map(i => [i.id, i.value]));
+  const f = document.activeElement?.id, werte = neuerOrt ? {} : Object.fromEntries([...document.querySelectorAll('#app input:not([type=file]), #app textarea')].map(i => [i.id, i.value]));
   $('#app').innerHTML = html; zuletzt = html;
   for (const [id, w] of Object.entries(werte)) { const i = document.getElementById(id); if (i) i.value = w; }
   if (neuerOrt) { window.scrollTo(0, 0); $('#app h1')?.focus({ preventScroll: true }); } else if (f) document.getElementById(f)?.focus({ preventScroll: true });
@@ -118,12 +124,14 @@ const geh = v => { S.err = ''; if (location.hash === '#' + v) zeig(true); else l
 /* ---------- Laden ---------- */
 let laedt = null;
 /** Holt den Stand vom Kern. still: im Hintergrund, ohne die Ansicht zu wechseln, wenn nur das Netz fehlt. */
-function laden(still) { return laedt ||= ladenJetzt(still).finally(() => { laedt = null; }); }
+let nochmal = false; // während des Ladens gewechselt: danach gleich noch einmal, damit die neue Ansicht ihre Daten bekommt
+function laden(still) { if (laedt) { nochmal = true; return laedt; } return laedt = ladenJetzt(still).then(async () => { while (nochmal) { nochmal = false; await ladenJetzt(true); } }).finally(() => { laedt = null; }); }
 async function ladenJetzt(still) {
   const vorher = S.lage;
   try {
     const ich = await befehl('mein_konto'); S.ich = ich;
-    S.personen = admin() ? await befehl('admin_personen') : [];
+    const aktiv = ich.status === 'aktiv';
+    await Promise.all([admin() ? befehl('admin_personen').then(p => { S.personen = p; }) : (S.personen = []), aktiv ? K.holen(...ort()) : null]);
     S.netz = false; S.lage = ich.status === 'aktiv' ? 'drin' : 'nichtAktiv';
   } catch (e) { stoerung(e, still); }
   zeig(S.lage !== vorher);
@@ -168,10 +176,11 @@ async function statusSetzen(person, status, bestaetigt) {
 
 /* ---------- Knöpfe ---------- */
 const A = {
-  dja() { const f = dlgJa; $('#dlg').close(); f?.(); }, dnein() { $('#dlg').close(); },
+  ...K.A,
+  dja() { const f = dlgJa; $('#dlg').close(); f?.(); }, dnein() { const f = dlgNein; $('#dlg').close(); f?.(); },
   geh, zurueck() { if (history.length > 1 && besucht > 0) history.back(); else geh(RUBRIK[ort()[0]]); },
   hinweisWeg() { hinweisWeg = true; zeig(); $('#mail')?.focus(); },
-  neuLaden: () => laden(), seiteNeu: () => location.reload(),
+  neuLaden: () => laden(), seiteNeu: () => (K.offen() ? frage('Ungespeicherte Änderungen', '<p>Im Kalender ist noch etwas nicht gespeichert. Beim Laden der neuen Version geht es verloren.</p>', 'Trotzdem laden', 'Zurück', () => { S.entwurf = {}; S.va = {}; location.reload(); }) : location.reload()),
   dsVor: () => lage('datenschutzVor'), mailNeu: () => lage('mail'),
   zumCode() { S.form = { mail: gemerkt()?.mail || '' }; lage(S.form.mail ? 'code' : 'mail'); },
   codeNeu: () => codeSchicken(S.form.mail),
@@ -206,8 +215,9 @@ const A = {
   }
 };
 async function gespeichert() { await laden(); geh('einst'); toast('Gespeichert.'); }
-async function raus() { await abmelden(); merke(null); S = { ...S, ich: undefined, personen: [], reg: NEU(), form: {}, netz: false }; history.replaceState(null, '', location.pathname); lage('mail'); }
+async function raus() { await abmelden(); merke(null); Object.assign(S, LEER()); history.replaceState(null, '', location.pathname); lage('mail'); }
 const F = {
+  ...K.F,
   mail: d => codeSchicken(d.mail.trim().toLowerCase()),
   async code(d) {
     const code = d.code.replace(/\D/g, ''); if (code.length !== 6) { S.err = 'Der Code hat sechs Ziffern.'; return zeig(); }
@@ -220,7 +230,8 @@ const F = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.x); });
 document.addEventListener('submit', e => { e.preventDefault(); if (!S.arbeitet) F[e.target.dataset.f]?.(Object.fromEntries(new FormData(e.target))); });
 let besucht = 0;
-addEventListener('hashchange', () => { besucht++; if ($('#dlg').open) $('#dlg').close(); S.err = ''; const v = ort()[0]; if (S.ich && ['name', 'telefon', 'klassen'].includes(v) && !S.form[v]) S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; zeig(true); });
+addEventListener('beforeunload', e => { if (K.offen()) e.preventDefault(); });
+addEventListener('hashchange', () => { besucht++; if ($('#dlg').open) $('#dlg').close(); S.err = ''; const v = ort()[0]; if (S.ich && ['name', 'telefon', 'klassen'].includes(v) && !S.form[v]) S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; zeig(true); if (S.ich && K.RUBRIK[v]) laden(true); });
 
 /* ---------- Start ---------- */
 // Bei offener App alle 20 Sekunden nachsehen, dazu beim Zurückkehren und wenn das Netz wieder da ist.

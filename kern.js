@@ -60,6 +60,7 @@ const GRUND = {
   name_fehlt: 'Bitte Vor- und Nachnamen eingeben.', telefon_ungueltig: 'Bitte eine gültige Telefonnummer eingeben.', mail_ungueltig: 'Die Mailadresse ist ungültig.',
   klasse_fehlt: 'Bitte mindestens eine Klasse wählen.', klasse_unbekannt: 'Diese Klasse gibt es nicht.', grundeinstellung_fehlt: 'Bitte wählen, was für leere Tage gilt.',
   zustimmung_fehlt: 'Ohne Zustimmung ist keine Anmeldung möglich.', schon_angemeldet: 'Du bist schon angemeldet.',
-  letzter_administrator: 'Das geht nicht: Es muss immer mindestens ein Administrator übrig bleiben.', nicht_gefunden: 'Diese Person gibt es nicht mehr.', keine_berechtigung: 'Dafür fehlt dir die Berechtigung.'
+  letzter_administrator: 'Das geht nicht: Es muss immer mindestens ein Administrator übrig bleiben.', nicht_gefunden: 'Diese Person gibt es nicht mehr.', keine_berechtigung: 'Dafür fehlt dir die Berechtigung.',
+  monat_vorbei: 'Dieser Monat ist schon vorbei.', monat_noch_nicht_offen: 'Die Einteilung für diesen Monat lässt sich noch nicht eintragen.', monat_zu_weit_weg: 'Dieser Monat ist zu weit weg.', tag_nicht_im_monat: 'Ein Tag liegt nicht in diesem Monat.', tage_fehlen: 'Es ist kein Tag gewählt.', vorschlag_nicht_mehr_aktuell: 'Dieser Vorschlag ist nicht mehr aktuell.'
 };
 export const grundText = g => GRUND[g] || 'Das ist nicht möglich.';
