@@ -37,6 +37,12 @@ const M = 'lp-app-code';
 const merke = w => { try { w ? localStorage.setItem(M, JSON.stringify(w)) : localStorage.removeItem(M); } catch { /* kein Speicher */ } };
 const gemerkt = () => { try { const w = JSON.parse(localStorage.getItem(M)); return w && Date.now() - w.zeit < 10 * 60000 ? w : null; } catch { return null; } };
 
+/* ---------- iPhone: zuerst zum Home-Bildschirm ---------- */
+// Am iPhone hat die App am Home-Bildschirm einen eigenen Speicher. Eine Anmeldung im Browser gilt dort nicht.
+const iphoneImBrowser = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && navigator.standalone !== true && !matchMedia('(display-mode: standalone)').matches;
+let hinweisWeg = false;
+const homeHinweis = () => (iphoneImBrowser() && !hinweisWeg ? bub(`<h2>📱 Zuerst zum Home-Bildschirm hinzufügen</h2><p>Tippe auf das Teilen-Symbol und dann auf „Zum Home-Bildschirm“. Starte die App von dort und melde dich erst dann an. So musst du es nur einmal tun.</p><button type="button" class="lnk" data-a="hinweisWeg">Trotzdem hier anmelden</button>`) : '');
+
 /* ---------- Ansichten ---------- */
 const RUBRIK = { start: 'start', menue: 'menue', datenschutz: 'menue', einst: 'menue', name: 'menue', telefon: 'menue', klassen: 'menue', austritt: 'menue', verw: 'menue', person: 'menue' };
 const NAV = [['start', '📋', 'Start'], ['menue', '☰', 'Menü']];
@@ -44,7 +50,7 @@ const NAV = [['start', '📋', 'Start'], ['menue', '☰', 'Menü']];
 const VOR = { // vor der Freischaltung
   laden: () => bub('<p>Einen Moment …</p>'),
   keinNetz: () => bub(`${h1('Keine Verbindung')}<p>Die Börse ist gerade nicht erreichbar. Deine Anmeldung bleibt gespeichert.</p>`) + keys(btn('Nochmals versuchen', 'neuLaden', '', 'p')),
-  mail: () => bub(`${h1('Willkommen bei der LP Terminbörse')}<p>Gib deine Mailadresse ein. Du bekommst einen sechsstelligen Code, ein Passwort brauchst du nicht.</p>
+  mail: () => homeHinweis() + bub(`${h1('Willkommen bei der LP Terminbörse')}<p>Gib deine Mailadresse ein. Du bekommst einen sechsstelligen Code, ein Passwort brauchst du nicht.</p>
     <form data-f="mail" novalidate>${feld('mail', 'Mailadresse', S.form.mail || '', 'type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="200"')}${err()}<button class="btn p">Code schicken</button></form>
     <p class="sm mut">Damit der Code verschickt werden kann, wird deine Mailadresse gespeichert. Schließt du die Anmeldung nicht ab, wird sie nach 24 Stunden automatisch gelöscht.</p>`)
     + (gemerkt() ? keys(btn('Ich habe schon einen Code', 'zumCode')) : '') + keys(btn('🔒 Datenschutz lesen', 'dsVor')),
@@ -164,6 +170,7 @@ async function statusSetzen(person, status, bestaetigt) {
 const A = {
   dja() { const f = dlgJa; $('#dlg').close(); f?.(); }, dnein() { $('#dlg').close(); },
   geh, zurueck() { if (history.length > 1 && besucht > 0) history.back(); else geh(RUBRIK[ort()[0]]); },
+  hinweisWeg() { hinweisWeg = true; zeig(); $('#mail')?.focus(); },
   neuLaden: () => laden(), seiteNeu: () => location.reload(),
   dsVor: () => lage('datenschutzVor'), mailNeu: () => lage('mail'),
   zumCode() { S.form = { mail: gemerkt()?.mail || '' }; lage(S.form.mail ? 'code' : 'mail'); },
