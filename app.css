@@ -65,10 +65,11 @@ dialog>div{display:grid;gap:12px}
 .monat{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;text-align:center}
 .monat button{border:0;border-radius:12px;background:var(--soft);color:var(--pri);font-size:28px;font-weight:700;min-height:52px;line-height:1}
 .monat button:disabled{opacity:.3}
-.cal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-.cal>span{text-align:center;font-weight:600;color:var(--mut);font-size:16px}
+.cal{display:grid;grid-template-columns:minmax(0,.8fr) repeat(6,minmax(0,1fr));gap:5px}
+.cal>span{text-align:center;align-self:center;font-weight:600;color:var(--mut);font-size:16px}
 .cal button,.cal i{font-style:normal;min-height:58px;border-radius:10px;border:2px solid #a9b8c3;background:var(--pap);padding:3px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:19px;font-weight:700;line-height:1.15}
-.cal i{border-color:transparent;background:none;color:#63727d;font-weight:400}.cal i small{font-size:clamp(9px,3.1vw,12px)}
+.cal i{border-color:transparent;background:none;color:#63727d;font-weight:400}.cal i small{font-size:clamp(8px,2.5vw,12px);white-space:nowrap}
+.cal .kopf-wt,.cal .kopf-kw{background:var(--soft);border-color:transparent;color:var(--pri);font-size:16px}.cal .kopf-wt{min-height:44px}
 .cal .v{background:var(--grs);border-color:var(--gr);color:var(--gr)}.cal .s{background:var(--rds);border-color:var(--rd);color:var(--rd)}.cal .e{background:var(--bls);border-color:var(--bl);color:var(--bl)}.cal .b{background:#bfd8f6;border-color:var(--bl);color:#123f78}
 .cal .w{background:#fff1c9;border-color:#a77b00;border-style:dashed;color:#5d4300}
 .cal .heute{text-decoration:underline;text-underline-offset:3px}

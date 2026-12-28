@@ -18,11 +18,16 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
 
   const vaVon = ym => Object.fromEntries(Object.entries(S.va).filter(([d]) => d.startsWith(ym))), vaWeg = ym => { for (const d of Object.keys(vaVon(ym))) delete S.va[d]; };
 
-  function gitter(ym, knopf) {
+  /** Links die Kalenderwoche, oben die Wochentage: Antippen ändert alle diese Tage gemeinsam. */
+  function gitter(ym, knopf, gruppe) {
     const t = alleTage(ym).filter(d => wochentag(d) !== 7), h = heute();
-    return `<div class="cal">${WT.slice(0, 6).map(w => `<span aria-hidden="true">${w.slice(0, 2)}</span>`).join('')}${'<i></i>'.repeat(wochentag(t[0]) - 1)}${t.map(d => {
-      const n = +d.slice(8), x = tag(d); if (!x) return `<i>${n}</i>`; if (!x.waehlbar) return `<i>${n}${d >= h ? '<small>Feiertag</small>' : x.zustand === 'frei' ? '' : `<span role="img" aria-label="${Z[x.zustand][2]}">${Z[x.zustand][1]}</span>`}</i>`; return knopf(d, n, x); }).join('')}</div>`;
+    const woche = d => `<button type="button" class="kopf-kw" data-a="${gruppe}" data-x="${ym}/w${kw(d)}" aria-label="Ganze KW ${kw(d)}">${kw(d)}</button>`;
+    return `<div class="cal"><span>KW</span>${WT.slice(0, 6).map((w, i) => `<button type="button" class="kopf-wt" data-a="${gruppe}" data-x="${ym}/t${i + 1}" aria-label="Alle ${w}e">${w.slice(0, 2)}</button>`).join('')}${woche(t[0])}${'<i></i>'.repeat(wochentag(t[0]) - 1)}${t.map((d, i) => (i && wochentag(d) === 1 ? woche(d) : '') + feld(d)).join('')}</div>`;
+    function feld(d) {
+      const n = +d.slice(8), x = tag(d); if (!x) return `<i>${n}</i>`; if (!x.waehlbar) return `<i>${n}${d >= h ? '<small>Feiertag</small>' : x.zustand === 'frei' ? '' : `<span role="img" aria-label="${Z[x.zustand][2]}">${Z[x.zustand][1]}</span>`}</i>`; return knopf(d, n, x);
+    }
   }
+  const gruppenTage = x => { const [ym, g] = x.split('/'), n = +g.slice(1); return { ym, was: g[0] === 'w' ? `KW ${n}` : `Alle ${WT[n - 1]}e`, tage: alleTage(ym).filter(d => (g[0] === 'w' ? kw(d) : wochentag(d)) === n && tag(d)?.waehlbar) }; };
   const zelle = (d, n, z, a, extra = '') => `<button type="button" class="${Z[z][0]}${d === heute() ? ' heute' : ''}" data-a="${a}" data-x="${d}" aria-label="${lang(d)}: ${Z[z][2]}" ${extra}>${n}${z === 'frei' ? '' : `<span aria-hidden="true">${Z[z][1]}</span>`}</button>`;
 
   /** Holt, was die aktuelle Ansicht braucht. */
@@ -48,8 +53,7 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
     eingeteilt: 'Vom Verkehrsamt eingeteilt. Du bekommst keine Anfragen. Stimmt der Tag nicht mehr, nimm ihn unter „VA-Einteilung“ heraus.', boersentermin: 'Diesen Termin hast du über die Börse. Er lässt sich hier nicht ändern.', noch_nicht_fix: 'Zugesagt, aber das Verkehrsamt ist noch nicht informiert. Bis dahin lässt sich der Tag nicht ändern.' };
   function einzeltag(ym) {
     const d = S.tag; if (!d?.startsWith(ym) || !tag(d)?.waehlbar) return ''; const z = zustand(d), auto = tag(d).automatisch && !S.entwurf[d];
-    return bub(`<h2>${lang(d)}</h2>${marke(z)}<p>${ERKLAERT[z]}${auto ? ' Automatisch gesperrt, weil leere Tage bei dir gesperrt sind.' : ''}</p>${aenderbar(d) ? `<div class="drei">${Object.keys(WEITER).map(k => `<button type="button" class="btn klein" data-a="tagSetzen" data-x="${k}" aria-pressed="${z === k}">${Z[k][1]} ${Z[k][2]}</button>`).join('')}</div>
-      <p class="sm mut">„${Z[z][2]}“ auch eintragen für:</p><div class="two">${btn(`Ganze KW ${kw(d)}`, 'gruppe', 'woche', 'klein')}${btn(`Alle ${WT[wochentag(d) - 1]}e im ${MONATE[+ym.slice(5) - 1]}`, 'gruppe', 'wt', 'klein')}</div>` : ''}`);
+    return bub(`<h2>${lang(d)}</h2>${marke(z)}<p>${ERKLAERT[z]}${auto ? ' Automatisch gesperrt, weil leere Tage bei dir gesperrt sind.' : ''}</p>${aenderbar(d) ? `<div class="drei">${Object.keys(WEITER).map(k => `<button type="button" class="btn klein" data-a="tagSetzen" data-x="${k}" aria-pressed="${z === k}">${Z[k][1]} ${Z[k][2]}</button>`).join('')}</div>` : ''}`);
   }
   const vorschlagZeilen = () => S.vorschlaege.map(v => zeile('geh', 'vorschlag/' + v.vorschlag, v.art === 'einteilung' ? '📍' : '⛔', `${v.art === 'einteilung' ? 'VA-Einteilung' : 'Verhinderungstage'} ${monatName(v.monat)}`, 'Erkannt, aber noch nicht übernommen')).join('');
   const monatWahl = (ym, a) => `<div class="monat"><button type="button" data-a="${a}" data-x="${monatPlus(ym, -1)}" aria-label="Voriger Monat" ${ym <= jetzt() ? 'disabled' : ''}>‹</button>${h1(monatName(ym))}<button type="button" data-a="${a}" data-x="${monatPlus(ym, 1)}" aria-label="Nächster Monat" ${ym >= monatPlus(jetzt(), MONATE_VOR) ? 'disabled' : ''}>›</button></div>`;
@@ -60,7 +64,7 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
     kalender: x => {
       const ym = monatGueltig(x), n = Object.keys(S.entwurf).length;
       return (S.vorschlaege.length ? bub(`<h2>Bitte prüfen</h2>${vorschlagZeilen()}`) : '')
-        + bub(`${monatWahl(ym, 'monat')}<p class="sm">Tippe auf einen Tag, um ihn zu ändern. Leere Tage sind bei dir <b>${esc(S.ich.grundeinstellung)}</b>.</p>${gitter(ym, (d, m) => zelle(d, m, zustand(d), 'tag', `aria-pressed="${S.tag === d}"${S.entwurf[d] ? ' data-neu="1"' : ''}`))}${S.kal[ym] ? '' : laedt()}`)
+        + bub(`${monatWahl(ym, 'monat')}<p class="sm">Tippe auf einen Tag, links auf die KW oder oben auf einen Wochentag. Leere Tage sind bei dir <b>${esc(S.ich.grundeinstellung)}</b>.</p>${gitter(ym, (d, m) => zelle(d, m, zustand(d), 'tag', `aria-pressed="${S.tag === d}"${S.entwurf[d] ? ' data-neu="1"' : ''}`), 'gruppe')}${S.kal[ym] ? '' : laedt()}`)
         + einzeltag(ym)
         + (n ? `<div class="sichern" role="group" aria-label="Änderungen"><p><b>${zahl(n, 'Eine Änderung', 'Änderungen')}</b> noch nicht gespeichert</p>${err()}<div class="two">${btn('Speichern', 'kalSpeichern', '', 'p')}${btn('Verwerfen', 'kalVerwerfen')}</div></div>` : '')
         + keys(btn('📍 VA-Einteilung eintragen', 'geh', 'va'), btn('⛔ Verhinderungstage aus Word', 'geh', 'verh'))
@@ -73,7 +77,7 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
     },
     va2: x => {
       const ym = monatGueltig(x), e = vaVon(ym), ist = d => e[d] ?? tag(d)?.zustand === 'eingeteilt', n = Object.keys(e).length;
-      return bub(`${h1('Wann bist du eingeteilt?')}<p class="big">${monatName(ym)}</p><p class="sm">Antippen trägt 📍 ein, nochmals antippen nimmt es heraus.</p>${gitter(ym, (d, m, q) => (['boersentermin', 'noch_nicht_fix'].includes(q.zustand) ? `<i>${m}<span aria-hidden="true">${Z[q.zustand][1]}</span></i>` : zelle(d, m, ist(d) ? 'eingeteilt' : q.zustand === 'eingeteilt' ? 'frei' : q.zustand, 'vaTag', `aria-pressed="${ist(d)}"${d in e ? ' data-neu="1"' : ''}`)))}${S.kal[ym] ? '' : laedt()}
+      return bub(`${h1('Wann bist du eingeteilt?')}<p class="big">${monatName(ym)}</p><p class="sm">Antippen trägt 📍 ein, nochmals antippen nimmt es heraus. Links die KW oder oben der Wochentag gilt für alle diese Tage.</p>${gitter(ym, (d, m, q) => (['boersentermin', 'noch_nicht_fix'].includes(q.zustand) ? `<i>${m}<span aria-hidden="true">${Z[q.zustand][1]}</span></i>` : zelle(d, m, ist(d) ? 'eingeteilt' : q.zustand === 'eingeteilt' ? 'frei' : q.zustand, 'vaTag', `aria-pressed="${ist(d)}"${d in e ? ' data-neu="1"' : ''}`)), 'vaGruppe')}${S.kal[ym] ? '' : laedt()}
         <p class="sm mut">Bist du in diesem Monat gar nicht eingeteilt, speichere einfach ohne 📍.</p>${err()}`) + (n ? `<div class="sichern" role="group" aria-label="Änderungen"><p><b>${zahl(n, 'Eine Änderung', 'Änderungen')}</b> noch nicht gespeichert</p><div class="two">${btn('Speichern', 'vaSpeichern', ym, 'p')}${btn('Verwerfen', 'vaVerwerfen', ym)}</div></div>` : keys(btn('Speichern', 'vaSpeichern', ym, 'p')));
     },
     va3: () => bub(`${h1('Mailtext einfügen')}<p>Kopiere den Text der Einteilungsmail hierher.</p><form data-f="vaText" novalidate><div><label for="vat">Text der Mail</label><textarea id="vat" name="vat" rows="7" maxlength="50000"></textarea></div>${err()}<button class="btn p">Tage erkennen</button></form><p class="sm mut">Der Text bleibt auf deinem Gerät. An die Börse gehen nur Monat und Tage.</p>`),
@@ -125,7 +129,17 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
     monat(x) { S.tag = null; history.replaceState(null, '', '#kalender/' + x); S.err = ''; zeig(); laden(true); },
     tag(d) { S.tag = d; S.err = ''; if (aenderbar(d)) setze(d, WEITER[zustand(d)]); zeig(); },
     tagSetzen(z) { setze(S.tag, z); zeig(); },
-    gruppe(x) { const z = zustand(S.tag); let n = 0; for (const d of alleTage(S.tag.slice(0, 7))) if (aenderbar(d) && (x === 'woche' ? kw(d) === kw(S.tag) : wochentag(d) === wochentag(S.tag))) { setze(d, z); n++; } zeig(); toast(`${zahl(n, 'Ein Tag', 'Tage')}: ${Z[z][2]}`); },
+    gruppe(x) { // wie im Bot: alle gleich, dann weiterschalten, gemischt: alle verfügbar
+      const g = gruppenTage(x), tage = g.tage.filter(aenderbar); S.tag = null; S.err = '';
+      if (!tage.length) { zeig(); return toast(`${g.was}: hier lässt sich nichts ändern.`); }
+      const z = zustand(tage[0]), neu = tage.every(d => zustand(d) === z) ? WEITER[z] : 'verfuegbar';
+      tage.forEach(d => setze(d, neu)); zeig(); toast(`${g.was}: ${zahl(tage.length, 'Ein Tag', 'Tage')} ${Z[neu][2]}`);
+    },
+    vaGruppe(x) {
+      const g = gruppenTage(x), tage = g.tage.filter(d => !['boersentermin', 'noch_nicht_fix'].includes(tag(d).zustand)), ist = d => S.va[d] ?? tag(d).zustand === 'eingeteilt'; S.err = '';
+      if (!tage.length) return toast(`${g.was}: hier lässt sich nichts ändern.`);
+      const neu = !tage.every(ist); tage.forEach(d => { if ((tag(d).zustand === 'eingeteilt') === neu) delete S.va[d]; else S.va[d] = neu; }); zeig(); toast(`${g.was}: ${zahl(tage.length, 'Ein Tag', 'Tage')} ${neu ? 'eingeteilt' : 'nicht eingeteilt'}`);
+    },
     kalVerwerfen() { S.entwurf = {}; S.err = ''; zeig(); toast('Die Änderungen sind verworfen.'); },
     async kalSpeichern() {
       const nicht = [], monate = new Set(Object.keys(S.entwurf).map(d => d.slice(0, 7)));
