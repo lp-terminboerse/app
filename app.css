@@ -67,9 +67,10 @@ dialog>div{display:grid;gap:12px}
 .monat button:disabled{opacity:.3}
 .cal{display:grid;grid-template-columns:minmax(0,.8fr) repeat(6,minmax(0,1fr));gap:5px}
 .cal>span{text-align:center;align-self:center;font-weight:600;color:var(--mut);font-size:16px}
-.cal button,.cal i{font-style:normal;min-height:58px;border-radius:10px;border:2px solid #a9b8c3;background:var(--pap);padding:3px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:19px;font-weight:700;line-height:1.15}
+.cal button,.cal i{font-style:normal;min-height:50px;border-radius:10px;border:2px solid #a9b8c3;background:var(--pap);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:19px;font-weight:700;line-height:1.15}
 .cal i{border-color:transparent;background:none;color:#63727d;font-weight:400}.cal i small{font-size:clamp(8px,2.5vw,12px);white-space:nowrap}
 .cal .kopf-wt,.cal .kopf-kw{background:var(--soft);border-color:transparent;color:var(--pri);font-size:16px}.cal .kopf-wt{min-height:44px}
+.cal button span,.cal i span{font-size:17px}
 .cal .v{background:var(--grs);border-color:var(--gr);color:var(--gr)}.cal .s{background:var(--rds);border-color:var(--rd);color:var(--rd)}.cal .e{background:var(--bls);border-color:var(--bl);color:var(--bl)}.cal .b{background:#bfd8f6;border-color:var(--bl);color:#123f78}
 .cal .w{background:#fff1c9;border-color:#a77b00;border-style:dashed;color:#5d4300}
 .cal .heute{text-decoration:underline;text-underline-offset:3px}
@@ -77,8 +78,8 @@ dialog>div{display:grid;gap:12px}
 .cal [data-neu]{position:relative}.cal [data-neu]::after{content:"";position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#e08a00}
 .tag.e{background:var(--bls);color:var(--bl)}.tag.b{background:#bfd8f6;color:#123f78}
 .leg{display:flex;flex-wrap:wrap;gap:8px}
-.sichern{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));z-index:3;background:var(--pap);border:2px solid var(--pri);border-radius:16px;padding:6px 8px;display:grid;gap:4px;box-shadow:0 3px 12px rgba(17,40,60,.35)}
-.sichern .btn{border:2px solid var(--pri);box-shadow:none;min-height:48px;padding:6px}
-.sichern p{margin:0;font-size:16px;text-align:center}
+.sichern{position:sticky;bottom:0;z-index:3;background:#dfe7ec;padding:5px 10px calc(7px + env(safe-area-inset-bottom));display:grid;gap:2px}
+.sichern .btn{border:2px solid var(--pri);box-shadow:none;min-height:44px;padding:4px}
+.sichern p{margin:0;font-size:15px;line-height:18px;text-align:center}
 .datei{position:absolute;width:1px;height:1px;opacity:0;padding:0;border:0}
 label.btn{margin:0;cursor:pointer}.datei:focus-visible+label{outline:4px solid #e08a00;outline-offset:2px}

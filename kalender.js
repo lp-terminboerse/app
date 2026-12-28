@@ -62,11 +62,10 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
 
   const W = {
     kalender: x => {
-      const ym = monatGueltig(x), n = Object.keys(S.entwurf).length;
+      const ym = monatGueltig(x);
       return (S.vorschlaege.length ? bub(`<h2>Bitte prüfen</h2>${vorschlagZeilen()}`) : '')
         + bub(`${monatWahl(ym, 'monat')}<p class="sm">Tippe auf einen Tag, links auf die KW oder oben auf einen Wochentag. Leere Tage sind bei dir <b>${esc(S.ich.grundeinstellung)}</b>.</p>${gitter(ym, (d, m) => zelle(d, m, zustand(d), 'tag', `aria-pressed="${S.tag === d}"${S.entwurf[d] ? ' data-neu="1"' : ''}`), 'gruppe')}${S.kal[ym] ? '' : laedt()}`)
         + einzeltag(ym)
-        + (n ? `<div class="sichern" role="group" aria-label="Änderungen"><p><b>${zahl(n, 'Eine Änderung', 'Änderungen')}</b> noch nicht gespeichert</p>${err()}<div class="two">${btn('Speichern', 'kalSpeichern', '', 'p')}${btn('Verwerfen', 'kalVerwerfen')}</div></div>` : '')
         + keys(btn('📍 VA-Einteilung eintragen', 'geh', 'va'), btn('⛔ Verhinderungstage aus Word', 'geh', 'verh'))
         + bub(`<h2>Das bedeuten die Zeichen</h2><div class="leg">${['eingeteilt', 'boersentermin', 'verfuegbar', 'noch_nicht_fix', 'gesperrt', 'frei'].map(marke).join('')}</div><p class="sm">Blau heißt: An diesem Tag prüfst du. 📍 hat das Verkehrsamt eingeteilt, 📌 hast du über die Börse übernommen.</p>`);
     },
@@ -78,7 +77,7 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
     va2: x => {
       const ym = monatGueltig(x), e = vaVon(ym), ist = d => e[d] ?? tag(d)?.zustand === 'eingeteilt', n = Object.keys(e).length;
       return bub(`${h1('Wann bist du eingeteilt?')}<p class="big">${monatName(ym)}</p><p class="sm">Antippen trägt 📍 ein, nochmals antippen nimmt es heraus. Links die KW oder oben der Wochentag gilt für alle diese Tage.</p>${gitter(ym, (d, m, q) => (['boersentermin', 'noch_nicht_fix'].includes(q.zustand) ? `<i>${m}<span aria-hidden="true">${Z[q.zustand][1]}</span></i>` : zelle(d, m, ist(d) ? 'eingeteilt' : q.zustand === 'eingeteilt' ? 'frei' : q.zustand, 'vaTag', `aria-pressed="${ist(d)}"${d in e ? ' data-neu="1"' : ''}`)), 'vaGruppe')}${S.kal[ym] ? '' : laedt()}
-        <p class="sm mut">Bist du in diesem Monat gar nicht eingeteilt, speichere einfach ohne 📍.</p>${err()}`) + (n ? `<div class="sichern" role="group" aria-label="Änderungen"><p><b>${zahl(n, 'Eine Änderung', 'Änderungen')}</b> noch nicht gespeichert</p><div class="two">${btn('Speichern', 'vaSpeichern', ym, 'p')}${btn('Verwerfen', 'vaVerwerfen', ym)}</div></div>` : keys(btn('Speichern', 'vaSpeichern', ym, 'p')));
+        <p class="sm mut">Bist du in diesem Monat gar nicht eingeteilt, speichere einfach ohne 📍.</p>${n ? '' : err()}`) + (n ? '' : keys(btn('Speichern', 'vaSpeichern', ym, 'p')));
     },
     va3: () => bub(`${h1('Mailtext einfügen')}<p>Kopiere den Text der Einteilungsmail hierher.</p><form data-f="vaText" novalidate><div><label for="vat">Text der Mail</label><textarea id="vat" name="vat" rows="7" maxlength="50000"></textarea></div>${err()}<button class="btn p">Tage erkennen</button></form><p class="sm mut">Der Text bleibt auf deinem Gerät. An die Börse gehen nur Monat und Tage.</p>`),
     verh: () => bub(`${h1('Verhinderungstage sperren')}<p>Freiwillig: Wähle deine Word-Bekanntgabe ans Verkehrsamt aus. Die Tage unter „Nicht einteilen“ werden nach deiner Bestätigung gesperrt.</p><div><input type="file" id="datei" class="datei" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><label for="datei" class="btn p">📄 Word-Datei auswählen</label></div>${err()}<p class="sm mut">Die Datei bleibt auf deinem Gerät. Gelesen werden nur Name, Monat und diese Tage, an die Börse gehen nur Monat und Tage. Gründe werden nicht gespeichert.</p>${S.gelesen ? nichtVerstanden(S.gelesen) : ''}`),
@@ -97,6 +96,12 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
         + keys(neu.length || ein ? btn('✅ Übernehmen', 'vorschlagJa', v.vorschlag, 'p') : '', btn(neu.length || ein ? 'Verwerfen' : 'Zum Kalender', 'vorschlagNein', v.vorschlag));
     }
   };
+  /** Bei ungespeicherten Änderungen steht das unten statt des Menüs, damit der ganze Kalender sichtbar bleibt. */
+  function leiste(v, x) {
+    const ym = monatGueltig(x), n = v === 'kalender' ? Object.keys(S.entwurf).length : v === 'va2' ? Object.keys(vaVon(ym)).length : 0; if (!n) return '';
+    const k = v === 'kalender' ? ['kalSpeichern', 'kalVerwerfen'] : ['vaSpeichern', 'vaVerwerfen'];
+    return `<div class="sichern" role="group" aria-label="Änderungen">${err()}<p><b>${zahl(n, 'Eine Änderung', 'Änderungen')}</b> noch nicht gespeichert</p><div class="two">${btn('Speichern', k[0], ym, 'p')}${btn('Verwerfen', k[1], ym)}</div></div>`;
+  }
   const nichtVerstanden = g => (g.unklar?.length ? `<div class="note w"><b>Nicht sicher verstanden:</b><br>${g.unklar.map(z => `„${esc(z)}“`).join('<br>')}<br>Diese Tage bitte selbst im Kalender eintragen.</div>` : '')
     + (g.ausserhalb?.length ? `<div class="note w"><b>Liegt nicht oder nicht ganz in diesem Monat:</b><br>${g.ausserhalb.map(z => `„${esc(z)}“`).join('<br>')}<br>Übernommen werden nur Tage dieses Monats.</div>` : '');
 
@@ -161,5 +166,5 @@ export function kalender({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tu
     }
   };
   document.addEventListener('change', e => { if (e.target.id === 'datei' && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; if (!S.arbeitet) datei(f); } });
-  return { W, A, F: { vaText: d => mailtext(d.vat) }, holen, vorschlagZeilen, offen: () => Object.keys(S.entwurf).length > 0 || Object.keys(S.va).length > 0, RUBRIK: { kalender: 'kalender', va: 'kalender', va2: 'kalender', va3: 'kalender', verh: 'kalender', vorschlag: 'kalender' } };
+  return { W, A, F: { vaText: d => mailtext(d.vat) }, holen, leiste, vorschlagZeilen, offen: () => Object.keys(S.entwurf).length > 0 || Object.keys(S.va).length > 0, RUBRIK: { kalender: 'kalender', va: 'kalender', va2: 'kalender', va3: 'kalender', verh: 'kalender', vorschlag: 'kalender' } };
 }

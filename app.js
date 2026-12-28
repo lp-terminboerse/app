@@ -110,7 +110,7 @@ function zeig(neuerOrt) {
   const html = `<header class="kopf">${TESTBETRIEB ? '<div class="band">Testbetrieb, nur erfundene Personen und Termine</div>' : ''}${S.netz ? '<div class="netz" role="alert">Keine Verbindung. Was du siehst, ist vielleicht nicht mehr aktuell.</div>' : ''}
     <div>${drin && RUBRIK[v] !== v ? '<button type="button" data-a="zurueck">‹ Zurück</button>' : ''}<span class="av" aria-hidden="true">LP</span><div class="titel"><b>LP Terminbörse</b><span>${esc(new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()))}</span></div></div></header>
     <main>${S.neueVersion ? bub('<b>Es gibt eine neue Version.</b>' + btn('Jetzt laden', 'seiteNeu', '', 'p')) : ''}${inhalt}</main>
-    ${drin ? `<nav class="nav" aria-label="Hauptmenü">${NAV.map(n => `<button type="button" data-a="geh" data-x="${n[0]}" ${RUBRIK[v] === n[0] ? 'aria-current="page"' : ''}><span aria-hidden="true">${n[1]}</span>${n[2]}</button>`).join('')}</nav>` : ''}`;
+    ${drin ? K.leiste(v, x) || `<nav class="nav" aria-label="Hauptmenü">${NAV.map(n => `<button type="button" data-a="geh" data-x="${n[0]}" ${RUBRIK[v] === n[0] ? 'aria-current="page"' : ''}><span aria-hidden="true">${n[1]}</span>${n[2]}</button>`).join('')}</nav>` : ''}`;
   if (html === zuletzt) return;
   // Beim Neuzeichnen bleiben Eingaben und Cursor erhalten.
   const f = document.activeElement?.id, werte = neuerOrt ? {} : Object.fromEntries([...document.querySelectorAll('#app input:not([type=file]), #app textarea')].map(i => [i.id, i.value]));
