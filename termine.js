@@ -1,5 +1,6 @@
 // Abgeben, Übernehmen, Meldung ans Verkehrsamt. Was erlaubt ist und was als Nächstes gefragt wird, sagt der Kern.
 import { befehl } from './kern.js';
+import { KERN } from './config.js';
 import { heute, plus, wochentag, kurz, lang, WT } from './tage.js';
 
 const LAEUFT = ['runde1', 'runde2', 'vergeben'];
@@ -19,13 +20,17 @@ export function verteilerMail(t, ich) {
 const enc = s => encodeURIComponent(String(s).replace(/\r?\n/g, '\r\n'));
 export const mailto = (an, m) => `mailto:${encodeURIComponent(an || '').replace(/%40/g, '@')}?${m.cc ? `cc=${encodeURIComponent(m.cc).replace(/%40/g, '@')}&` : ''}subject=${enc(m.betreff)}&body=${enc(m.text)}`;
 
+const utc = x => new Date(x).toISOString().replace(/[-:]|\.\d+/g, '');
+/** Am iPhone trägt nur Safari Termine ein, und nur von einem Server. Im Link stehen Beginn und Ende, sonst nichts. */
+export const kalenderLink = t => `${KERN}/functions/v1/kalender?von=${utc(t.beginn)}&bis=${utc(t.ende)}&forceFunctionRegion=eu-central-1`;
+const iphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 /** Kalendereintrag nach dem üblichen Standard (iCalendar), Zeilen höchstens 75 Byte. */
 export function kalenderDatei(t, jetzt = new Date()) {
-  const zeit = x => new Date(x).toISOString().replace(/[-:]|\.\d+/g, ''), sauber = s => String(s).replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
+  const sauber = s => String(s).replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
   const text = `Übernommen${t.partner ? ' von ' + t.partner.name : ''} über die LP Terminbörse.${t.klassen ? '\nKlassen: ' + t.klassen.join(', ') : ''}${t.hinweise ? '\nHinweise: ' + t.hinweise : ''}`;
   const falte = z => { let aus = '', n = 0; for (const c of z) { const b = new TextEncoder().encode(c).length; if (n + b > 74) { aus += '\r\n '; n = 1; } aus += c; n += b; } return aus; };
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LP Terminboerse//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:web-${t.angebot}@lp-terminboerse`, 'DTSTAMP:' + zeit(jetzt),
-    'DTSTART:' + zeit(t.beginn), 'DTEND:' + zeit(t.ende), 'SUMMARY:Lenkerprüfung', 'DESCRIPTION:' + sauber(text), 'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR'].map(falte).join('\r\n') + '\r\n';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LP Terminboerse//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:web-${t.angebot}@lp-terminboerse`, 'DTSTAMP:' + utc(jetzt),
+    'DTSTART:' + utc(t.beginn), 'DTEND:' + utc(t.ende), 'SUMMARY:Lenkerprüfung', 'DESCRIPTION:' + sauber(text), 'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR'].map(falte).join('\r\n') + '\r\n';
 }
 
 export function termine({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tue, aendere, toast, frage, laden, fehlerZeigen }) {
@@ -126,7 +131,7 @@ export function termine({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tue
       }
       if (gebe) return bub(`${h1('Erledigt, der Termin ist fix')}${tagUndZeit(t)}<div class="note v">✅ <b>${wer}</b> übernimmt.</div>${t.tag_frei ? '<p>Der Tag ist in deinem Kalender jetzt frei. Du könntest dafür Anfragen bekommen.</p>' : ''}`) + bub(`<h2>Dein Kollege</h2>${kontakt(t.partner)}`) + keys(t.tag_frei ? btn('⛔ Diesen Tag sperren', 'tagSperren', t.datum) : '', weiter);
       if (!t.noch) return bub(`${h1('Diesen Termin hast du nicht mehr')}${tagUndZeit(t)}`) + keys(weiter);
-      return bub(`${h1('Der Termin ist fix')}${tagUndZeit(t)}${angaben(t)}<div class="note v">📌 Das Verkehrsamt ist informiert. Der Termin steht als Börsentermin in deinem Kalender.</div>`) + keys(btn('📅 In Handy-Kalender eintragen', 'ics', t.angebot, 'p'))
+      return bub(`${h1('Der Termin ist fix')}${tagUndZeit(t)}${angaben(t)}<div class="note v">📌 Das Verkehrsamt ist informiert. Der Termin steht als Börsentermin in deinem Kalender.</div>`) + keys(iphone() ? `<a class="btn p" href="${esc(kalenderLink(t))}" target="_blank" rel="noopener noreferrer">📅 In Handy-Kalender eintragen</a>` : btn('📅 In Handy-Kalender eintragen', 'ics', t.angebot, 'p'))
         + bub(`<h2>Übernommen von</h2>${kontakt(t.partner)}`) + (t.datum >= heute() && !laufend(t.datum) ? keys(btn('➡️ Weitergeben', 'abgTag', t.datum), btn('Habe ich nicht mehr', 'nichtMehr', t.angebot)) : laufend(t.datum) ? keys(btn('Du suchst gerade Ersatz', 'geh', 'termin/' + laufend(t.datum).angebot)) : '');
     },
     abbruch: x => {
@@ -190,10 +195,8 @@ export function termine({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tue
       geh(weitersuchen ? 'termin/' + id : 'start'); toast(weitersuchen ? 'Abgebrochen. Die Suche läuft weiter.' : 'Abgebrochen. Der Termin bleibt bei dir.');
     },
     nichtMehr(id) { const t = finde(id); frage('Diesen Termin hast du nicht mehr?', `<p class="big">${lang(t.datum)}</p><p>Zum Beispiel, weil du ihn anders weitergegeben hast oder das Verkehrsamt ihn gestrichen hat. Er zählt dann nicht mehr bei dir.</p>`, 'Ja, habe ich nicht mehr', 'Zurück', async () => { if (await sicher('habe_ich_nicht_mehr', { angebot: +id }, () => finde(id)?.nicht_mehr)) { geh('start'); toast('Ausgetragen.'); } }, true); },
-    async ics(id) {
+    ics(id) {
       const t = finde(id), name = `Pruefung_${t.datum}.ics`, f = new File([kalenderDatei(t)], name, { type: 'text/calendar' });
-      // Am iPhone lässt die App am Home-Bildschirm keine Downloads zu, dort hilft das Teilen-Menü.
-      if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       toast('Öffne die Datei, um den Termin einzutragen.');
     }
