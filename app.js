@@ -4,16 +4,16 @@ import { TESTBETRIEB } from './config.js';
 import { kalender } from './kalender.js';
 import { termine } from './termine.js';
 import { mitteilungen, loesen } from './push.js';
+import { verwaltung } from './verwaltung.js';
 import { FASSUNG, DATENSCHUTZ } from './datenschutz.js';
 
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const KLASSEN = ['A', 'B', 'BE', 'C', 'CE', 'D', 'DE', 'F'];
-const STATUS = { aktiv: ['v', '✅ aktiv'], wartend: ['w', '🕐 wartet auf Freischaltung'], inaktiv: ['', '⛔ inaktiv'], abgelehnt: ['s', '❌ abgelehnt'] };
 const NEU = () => ({ sicher: false, schritt: 0, name: '', telefon: '', klassen: ['A', 'B'], grund: '' });
 
 // ich: undefined = noch nicht geladen, null = angemeldet, aber noch keine Person
-const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, push: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
+const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, einladungen: null, vkl: null, vpush: false, push: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
 const S = { ...LEER(), lage: 'laden', err: '', arbeitet: false, warte: null, neueVersion: false };
 
 /* ---------- Bausteine ---------- */
@@ -48,10 +48,10 @@ let hinweisWeg = false;
 const homeHinweis = () => (iphoneImBrowser() && !hinweisWeg ? bub(`<h2>📱 Zuerst zum Home-Bildschirm hinzufügen</h2><p>Tippe auf das Teilen-Symbol und dann auf „Zum Home-Bildschirm“. Starte die App von dort und melde dich erst dann an. So musst du es nur einmal tun.</p><button type="button" class="lnk" data-a="hinweisWeg">Trotzdem hier anmelden</button>`) : '');
 
 const TEILE = { S, bub, keys, btn, h1, err, esc, zeile, toast, frage, zeig: x => zeig(x), geh: x => geh(x), tue: f => tue(f), aendere: (n, w) => aendere(n, w), laden: x => laden(x), fehlerZeigen: () => fehlerZeigen() };
-const K = kalender(TEILE), T = termine(TEILE), P = mitteilungen(TEILE);
+const K = kalender(TEILE), T = termine(TEILE), P = mitteilungen(TEILE), V = verwaltung(TEILE);
 
 /* ---------- Ansichten ---------- */
-const RUBRIK = { ...K.RUBRIK, ...T.RUBRIK, ...P.RUBRIK, start: 'start', menue: 'menue', datenschutz: 'menue', einst: 'menue', name: 'menue', telefon: 'menue', klassen: 'menue', austritt: 'menue', verw: 'menue', person: 'menue' };
+const RUBRIK = { ...K.RUBRIK, ...T.RUBRIK, ...P.RUBRIK, ...V.RUBRIK, start: 'start', menue: 'menue', datenschutz: 'menue', einst: 'menue', name: 'menue', telefon: 'menue', klassen: 'menue', austritt: 'menue' };
 const NAV = [['start', '📋', 'Start'], ['kalender', '📅', 'Kalender'], ['abgeben', '➡️', 'Abgeben'], ['menue', '☰', 'Menü']];
 
 const VOR = { // vor der Freischaltung
@@ -81,12 +81,11 @@ const VOR = { // vor der Freischaltung
 };
 
 const W = { // Ansichten für Freigeschaltete
-  ...K.W, ...T.W, ...P.W,
+  ...K.W, ...T.W, ...P.W, ...V.W,
   start: () => {
-    const w = S.personen.filter(p => p.status === 'wartend');
     return bub(`${h1('Hallo ' + esc(S.ich.name.split(' ')[0]))}<p>Das steht bei dir gerade an.</p>`)
       + (S.vorschlaege.length ? bub(`<h2>Bitte prüfen</h2>${K.vorschlagZeilen()}`) : '') + P.start() + T.start()
-      + (admin() && w.length ? bub(`<h2>Warten auf Freischaltung</h2>${w.map(personZeile).join('')}`) : '') + sicherungHinweis();
+      + (admin() ? V.start() : '') + sicherungHinweis();
   },
   menue: () => bub(zeile('geh', 'nachrichten', '💬', 'Nachrichten', 'Was sich bei deinen Terminen getan hat') + P.menue() + zeile('geh', 'einst', '⚙️', 'Einstellungen', 'Name, Telefon, Klassen, leere Tage') + zeile('geh', 'datenschutz', '🔒', 'Datenschutz', 'Was gespeichert wird und wer es sieht')
     + (admin() ? zeile('geh', 'verw', '🛠', 'Verwaltung', 'Nur für Administratoren sichtbar') : '')) + keys(btn('Abmelden', 'abmelden'), btn('Austreten und Daten löschen', 'austritt', '', 'rot')),
@@ -95,23 +94,15 @@ const W = { // Ansichten für Freigeschaltete
     <p class="sm mut">Die Mailadresse lässt sich derzeit nicht ändern.</p>`) + keys(btn('Name ändern', 'aendern', 'name'), btn('Telefon ändern', 'aendern', 'telefon'), btn('Klassen ändern', 'aendern', 'klassen'), btn(S.ich.grundeinstellung === 'gesperrt' ? '⬜ Leere Tage auf frei stellen' : '⛔ Leere Tage sperren', 'grund')),
   name: () => bub(`${h1('Name ändern')}<form data-f="name" novalidate>${feld('name', 'Vor- und Nachname', S.form.name, 'autocomplete="name" maxlength="100"')}${err()}<button class="btn p">Speichern</button></form>`),
   telefon: () => bub(`${h1('Telefon ändern')}<form data-f="telefon" novalidate>${feld('telefon', 'Telefonnummer', S.form.telefon, 'type="tel" autocomplete="tel" maxlength="40"')}${err()}<button class="btn p">Speichern</button></form>`),
-  klassen: () => bub(`${h1('Welche Klassen prüfst du?')}<p>Mindestens eine ist Pflicht.</p>${klWahl(S.form.klassen || [], 'klDreh')}${err()}`) + keys(btn('Speichern', 'klSpeichern', '', 'p')),
-  verw: () => { const o = Object.keys(STATUS), r = ['wartend', 'aktiv', 'inaktiv', 'abgelehnt']; return bub(`${h1('Verwaltung')}<p>${o.map(s => `${STATUS[s][1].replace(/^\S+ /, '')}: <b>${S.personen.filter(p => p.status === s).length}</b>`).join('<br>')}</p>`)
-    + bub(`<h2>Prüfer</h2>${[...S.personen].sort((a, b) => r.indexOf(a.status) - r.indexOf(b.status)).map(personZeile).join('')}`); },
-  person: x => {
-    const p = S.personen.find(q => q.person === +x); if (!p) return bub(`${h1('Nicht gefunden')}<p>Diese Person gibt es nicht mehr.</p>`);
-    const [k, t] = STATUS[p.status], b = { wartend: [btn('✅ Freischalten', 'status', p.person + ',aktiv', 'p'), btn('❌ Ablehnen', 'status', p.person + ',abgelehnt', 'rot')], aktiv: [btn('⛔ Deaktivieren', 'status', p.person + ',inaktiv', 'rot')] }[p.status] || [btn('✅ Aktivieren', 'status', p.person + ',aktiv', 'p')];
-    return bub(`${h1(esc(p.name))}<span class="tag ${k}">${t}</span><dl><div><dt>Telefon</dt><dd>${esc(p.telefon)}</dd></div><div><dt>Mail</dt><dd>${esc(p.mail)}</dd></div><div><dt>Klassen</dt><dd>${(p.klassen || []).join(', ')}</dd></div>${(p.rollen || []).includes('administrator') ? '<div><dt>Rolle</dt><dd>Administrator</dd></div>' : ''}</dl>`) + keys(...b);
-  }
+  klassen: () => bub(`${h1('Welche Klassen prüfst du?')}<p>Mindestens eine ist Pflicht.</p>${klWahl(S.form.klassen || [], 'klDreh')}${err()}`) + keys(btn('Speichern', 'klSpeichern', '', 'p'))
 };
 const sicherungHinweis = () => {
   const s = admin() && S.sicherung; if (!s || s.stand === 'ok') return '';
   return bub(`<h2>Sicherung</h2><div class="note w">${s.stand === 'nicht_eingerichtet' ? '⚠️ Die Sicherung ist noch nicht eingerichtet.' : `⚠️ ${s.zuletzt ? `Die letzte Sicherung war am ${esc(new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s.zuletzt)))}.` : 'Es gibt noch keine Sicherung.'} Bitte im Google-Konto nachsehen, ob das Skript läuft.`}</div><p class="sm mut">Nur für Administratoren sichtbar.</p>`);
 };
-const personZeile = p => zeile('geh', 'person/' + p.person, STATUS[p.status][1].split(' ')[0], esc(p.name), STATUS[p.status][1].replace(/^\S+ /, ''));
 
 /* ---------- Anzeigen ---------- */
-const ort = () => { const [v, x] = location.hash.slice(1).split('/'); return W[v] && (!['verw', 'person'].includes(v) || admin()) ? [v, x] : ['start']; };
+const ort = () => { const [v, x] = location.hash.slice(1).split('/'); return W[v] && (!V.RUBRIK[v] || admin()) ? [v, x] : ['start']; };
 let zuletzt = '';
 function zeig(neuerOrt) {
   const drin = S.lage === 'drin', [v, x] = drin ? ort() : [S.lage];
@@ -146,7 +137,7 @@ async function ladenJetzt(still) {
     const ich = await meinKonto(); S.ich = ich;
     if (!ich.zugestimmt.includes(FASSUNG)) { S.netz = false; S.lage = 'zustimmung'; return zeig(vorher !== 'zustimmung'); }
     const aktiv = ich.status === 'aktiv';
-    await Promise.all([admin() ? befehl('admin_personen').then(p => { S.personen = p; }) : (S.personen = []), admin() ? befehl('sicherung_stand').then(x => { S.sicherung = x; }) : (S.sicherung = null), aktiv ? K.holen(...ort()) : null, aktiv ? T.holen(...ort()) : null, aktiv ? P.holen(ort()[0]) : null]);
+    await Promise.all([admin() ? V.holen(ort()[0]) : (S.personen = []), admin() ? befehl('sicherung_stand').then(x => { S.sicherung = x; }) : (S.sicherung = null), aktiv ? K.holen(...ort()) : null, aktiv ? T.holen(...ort()) : null, aktiv ? P.holen(ort()[0]) : null]);
     S.netz = false; S.lage = ich.status === 'aktiv' ? 'drin' : 'nichtAktiv';
   } catch (e) { stoerung(e, still); }
   zeig(S.lage !== vorher);
@@ -183,16 +174,10 @@ async function codeSchicken(mail) {
   S.form = { mail };
   if (await tue(() => codeAnfordern(mail))) { merke({ mail, zeit: Date.now() }); lage('code'); toast('Der Code ist unterwegs.'); }
 }
-async function statusSetzen(person, status, bestaetigt) {
-  let r; if (!await tue(async () => { r = await aendere('admin_status', { person, status, bestaetigt }); })) return fehlerZeigen();
-  const p = S.personen.find(q => q.person === person);
-  if (r.ergebnis === 'frage') return frage('Es gibt noch offene Termine', `<p>${esc(p?.name)} hat ${r.anzahl === 1 ? 'einen Termin, der' : r.anzahl + ' Termine, die'} noch nicht fix ${r.anzahl === 1 ? 'ist' : 'sind'}.</p><p>Eigene Angebote werden beendet. Für zugesagte Termine wird weitergesucht. Die Kollegen werden verständigt.</p>`, 'Trotzdem fortfahren', 'Zurück', () => statusSetzen(person, status, true), true);
-  await laden(); toast({ aktiv: 'Freigeschaltet.', inaktiv: 'Deaktiviert.', abgelehnt: 'Abgelehnt.' }[status]);
-}
 
 /* ---------- Knöpfe ---------- */
 const A = {
-  ...K.A, ...T.A, ...P.A,
+  ...K.A, ...T.A, ...P.A, ...V.A,
   dja() { const f = dlgJa; $('#dlg').close(); f?.(); }, dnein() { const f = dlgNein; $('#dlg').close(); f?.(); },
   geh, zurueck() { if (history.length > 1 && besucht > 0) history.back(); else geh(RUBRIK[ort()[0]]); },
   hinweisWeg() { hinweisWeg = true; zeig(); $('#mail')?.focus(); },
@@ -219,10 +204,6 @@ const A = {
   aendern(x) { S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; geh(x); },
   klDreh(k) { S.form.klassen = klDreh(S.form.klassen, k); S.err = ''; zeig(); },
   async klSpeichern() { if (await tue(() => aendere('klassen_setzen', { klassen: S.form.klassen }))) await gespeichert(); },
-  status(x) {
-    const [i, s] = x.split(','), p = S.personen.find(q => q.person === +i), w = { aktiv: p.status === 'wartend' ? 'freischalten' : 'aktivieren', inaktiv: 'deaktivieren', abgelehnt: 'ablehnen' }[s];
-    frage(`${esc(p.name)} ${w}?`, `<p>${s === 'aktiv' ? 'Die Person kann danach mitmachen.' : 'Die Person bekommt keine Anfragen mehr.'}</p>`, 'Ja, ' + w, 'Zurück', () => statusSetzen(+i, s, false), s !== 'aktiv');
-  },
   abmelden: () => frage('Abmelden?', '<p>Für die nächste Anmeldung brauchst du wieder einen Code. Deine Daten bleiben gespeichert.</p>', 'Ja, abmelden', 'Zurück', raus),
   async austritt() {
     let t; if (!await tue(async () => { t = await befehl('meine_termine'); })) return fehlerZeigen();
@@ -235,7 +216,7 @@ const A = {
 async function gespeichert() { await laden(); geh('einst'); toast('Gespeichert.'); }
 async function raus() { await loesen(); await abmelden(); merke(null); Object.assign(S, LEER()); history.replaceState(null, '', location.pathname); lage('mail'); }
 const F = {
-  ...K.F, ...T.F,
+  ...K.F, ...T.F, ...V.F,
   mail: d => codeSchicken(d.mail.trim().toLowerCase()),
   async code(d) {
     const code = d.code.replace(/\D/g, ''); if (code.length !== 6) { S.err = 'Der Code hat sechs Ziffern.'; return zeig(); }
@@ -256,7 +237,7 @@ function ausMitteilung() {
   if (m[2]) anSW({ geoeffnet: m[2] });
   return true;
 }
-addEventListener('hashchange', () => { besucht++; if (ausMitteilung()) return void laden(true); if ($('#dlg').open) $('#dlg').close(); S.err = ''; const v = ort()[0]; if (S.ich && ['name', 'telefon', 'klassen'].includes(v) && !S.form[v]) S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; zeig(true); if (S.ich && (K.RUBRIK[v] || T.RUBRIK[v] || P.RUBRIK[v] || v === 'start')) laden(true); });
+addEventListener('hashchange', () => { besucht++; if (ausMitteilung()) return void laden(true); if ($('#dlg').open) $('#dlg').close(); S.err = ''; const v = ort()[0]; if (S.ich && ['name', 'telefon', 'klassen'].includes(v) && !S.form[v]) S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; zeig(true); if (S.ich && (K.RUBRIK[v] || T.RUBRIK[v] || P.RUBRIK[v] || V.RUBRIK[v] || v === 'start')) laden(true); });
 
 /* ---------- Start ---------- */
 // Bei offener App alle 20 Sekunden nachsehen, dazu beim Zurückkehren und wenn das Netz wieder da ist.
