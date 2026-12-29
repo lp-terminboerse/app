@@ -13,7 +13,7 @@ const KLASSEN = ['A', 'B', 'BE', 'C', 'CE', 'D', 'DE', 'F'];
 const NEU = () => ({ sicher: false, schritt: 0, name: '', telefon: '', klassen: ['A', 'B'], grund: '' });
 
 // ich: undefined = noch nicht geladen, null = angemeldet, aber noch keine Person
-const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, einladungen: null, vkl: null, vpush: false, push: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
+const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, einladungen: null, vkl: null, vpush: false, tagab: null, ausw: null, push: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
 const S = { ...LEER(), lage: 'laden', err: '', arbeitet: false, warte: null, neueVersion: false };
 
 /* ---------- Bausteine ---------- */
@@ -137,7 +137,7 @@ async function ladenJetzt(still) {
     const ich = await meinKonto(); S.ich = ich;
     if (!ich.zugestimmt.includes(FASSUNG)) { S.netz = false; S.lage = 'zustimmung'; return zeig(vorher !== 'zustimmung'); }
     const aktiv = ich.status === 'aktiv';
-    await Promise.all([admin() ? V.holen(ort()[0]) : (S.personen = []), admin() ? befehl('sicherung_stand').then(x => { S.sicherung = x; }) : (S.sicherung = null), aktiv ? K.holen(...ort()) : null, aktiv ? T.holen(...ort()) : null, aktiv ? P.holen(ort()[0]) : null]);
+    await Promise.all([admin() ? V.holen(...ort()) : (S.personen = []), admin() ? befehl('sicherung_stand').then(x => { S.sicherung = x; }) : (S.sicherung = null), aktiv ? K.holen(...ort()) : null, aktiv ? T.holen(...ort()) : null, aktiv ? P.holen(ort()[0]) : null]);
     S.netz = false; S.lage = ich.status === 'aktiv' ? 'drin' : 'nichtAktiv';
   } catch (e) { stoerung(e, still); }
   zeig(S.lage !== vorher);
