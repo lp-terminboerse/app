@@ -26,6 +26,8 @@ export const codePruefen = async (mail, code) => { pruefe(await auth.verifyOtp({
 /** Meldet nur dieses Gerät ab. Gelingt auch ohne Netz. */
 export const abmelden = async () => { try { await auth.signOut({ scope: 'local' }); } catch { /* unten wird in jedem Fall gelöscht */ } try { localStorage.removeItem('lp-app-anmeldung'); } catch { /* kein Speicher */ } };
 
+/** Mit welcher Adresse dieses Gerät angemeldet ist. */
+export const meineAdresse = () => { try { return JSON.parse(localStorage.getItem('lp-app-anmeldung'))?.user?.email || ''; } catch { return ''; } };
 const gemerkteAnmeldung = () => { try { return !!localStorage.getItem('lp-app-anmeldung'); } catch { return false; } };
 async function ausweis() {
   if (navigator.onLine === false) throw gemerkteAnmeldung() ? new Stoerung('netz', KEIN_NETZ) : new Stoerung('abgemeldet'); // nicht auf Wiederholungen des Anmeldebausteins warten

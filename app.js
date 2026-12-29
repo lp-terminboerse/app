@@ -1,5 +1,5 @@
 // Oberfläche. Zeigt, was der Kern antwortet; entschieden wird nur dort.
-import { befehl, codeAnfordern, codePruefen, abmelden, grundText } from './kern.js';
+import { befehl, codeAnfordern, codePruefen, abmelden, grundText, meineAdresse } from './kern.js';
 import { TESTBETRIEB } from './config.js';
 import { kalender } from './kalender.js';
 import { termine } from './termine.js';
@@ -10,7 +10,7 @@ const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const KLASSEN = ['A', 'B', 'BE', 'C', 'CE', 'D', 'DE', 'F'];
 const STATUS = { aktiv: ['v', '✅ aktiv'], wartend: ['w', '🕐 wartet auf Freischaltung'], inaktiv: ['', '⛔ inaktiv'], abgelehnt: ['s', '❌ abgelehnt'] };
-const NEU = () => ({ schritt: 0, name: '', telefon: '', klassen: ['A', 'B'], grund: '' });
+const NEU = () => ({ sicher: false, schritt: 0, name: '', telefon: '', klassen: ['A', 'B'], grund: '' });
 
 // ich: undefined = noch nicht geladen, null = angemeldet, aber noch keine Person
 const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, push: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
@@ -65,7 +65,8 @@ const VOR = { // vor der Freischaltung
   code: () => bub(`${h1('Code aus der Mail eingeben')}<p>Der Code ist unterwegs an <b>${esc(S.form.mail)}</b> und gilt 10 Minuten. Schau auch im Spam-Ordner nach.</p>
     <form data-f="code" novalidate>${feld('code', 'Sechsstelliger Code', S.form.code || '', 'class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12"')}${err()}<button class="btn p">Anmelden</button></form>`)
     + keys(btn('Neuen Code schicken', 'codeNeu'), btn('Andere Mailadresse', 'mailNeu')),
-  reg: () => [
+  // Wer sich bei der Adresse vertippt oder eine andere nimmt, soll nicht versehentlich ein zweites Konto anlegen.
+  reg: () => !S.reg.sicher ? bub(`${h1('Zu dieser Adresse gibt es noch kein Konto')}<p>Angemeldet hast du dich mit <b>${esc(meineAdresse())}</b>.</p><p>Bist du schon dabei? Dann nimm die Adresse, mit der du dich das erste Mal angemeldet hast. Sie muss genau gleich sein, auch ein Zusatz wie „+name“ zählt.</p>`) + keys(btn('Andere Adresse verwenden', 'regAndere', '', 'p'), btn('Ich bin neu hier', 'regNeu')) : [
     () => bub(h1('Datenschutz') + DATENSCHUTZ + '<p><b>Stimmst du zu?</b> Ohne Zustimmung ist keine Teilnahme möglich.</p>') + keys(btn('✅ Ich stimme zu', 'regWeiter', '', 'p'), btn('Nein, danke', 'regNein')),
     () => bub(`${h1('Deine Angaben')}<p class="sm mut">Kollegen sehen sie erst, wenn ihr einen Termin vereinbart habt.</p><form data-f="angaben" novalidate>${feld('name', 'Vor- und Nachname', S.reg.name, 'autocomplete="name" maxlength="100"')}${feld('telefon', 'Telefonnummer', S.reg.telefon, 'type="tel" autocomplete="tel" maxlength="40"')}${err()}<button class="btn p">Weiter</button></form>`) + keys(btn('Zurück', 'regZurueck')),
     () => bub(`${h1('Welche Klassen prüfst du?')}<p>A und B sind schon gewählt. Mindestens eine ist Pflicht.</p>${klWahl(S.reg.klassen, 'regKl')}${err()}`) + keys(btn('Weiter', 'regWeiter', '', 'p'), btn('Zurück', 'regZurueck')),
@@ -199,6 +200,7 @@ const A = {
   dsVor: () => lage('datenschutzVor'), mailNeu: () => lage('mail'),
   zumCode() { S.form = { mail: gemerkt()?.mail || '' }; lage(S.form.mail ? 'code' : 'mail'); },
   codeNeu: () => codeSchicken(S.form.mail),
+  regAndere: raus, regNeu() { S.reg.sicher = true; zeig(true); },
   regWeiter() { if (S.reg.schritt === 2 && !S.reg.klassen.length) { S.err = grundText('klasse_fehlt'); return zeig(); } S.reg.schritt++; S.err = ''; zeig(true); },
   regZurueck() { S.reg.schritt--; S.err = ''; zeig(true); },
   regKl(k) { S.reg.klassen = klDreh(S.reg.klassen, k); S.err = ''; zeig(); },
