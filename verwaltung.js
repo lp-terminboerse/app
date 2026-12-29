@@ -7,6 +7,11 @@ const KLASSEN = ['A', 'B', 'BE', 'C', 'CE', 'D', 'DE', 'F'];
 const STATUS = { wartend: ['w', '🕐', 'wartet auf Freischaltung'], aktiv: ['v', '✅', 'aktiv'], inaktiv: ['', '⛔', 'inaktiv'], abgelehnt: ['s', '❌', 'abgelehnt'] };
 const PUSH = { an: 'eingeschaltet', aus: 'nicht eingeschaltet', gestoert: '⚠️ gestört, Handy abgemeldet', ausgeblieben: '⚠️ kommen nicht an' };
 const GRUPPEN = [['✅', 'Verfügbar', ['verfuegbar']], ['⬜', 'Frei', ['frei']], ['📍', 'Vom Verkehrsamt eingeteilt', ['eingeteilt']], ['📌', 'Hat schon einen Termin', ['boersentermin', 'noch_nicht_fix']], ['⛔', 'Gesperrt', ['gesperrt']]];
+const AKTION = { eingeladen: 'hat jemanden eingeladen', einladung_zurueckgenommen: 'hat eine Einladung zurückgenommen', angemeldet: 'hat sich angemeldet', konto_verbunden: 'Anmeldekonto neu verbunden', erster_administrator: 'Erster Administrator eingetragen', status_aktiv: 'hat freigeschaltet', status_inaktiv: 'hat deaktiviert', status_abgelehnt: 'hat abgelehnt',
+  klassen_geaendert: 'hat Klassen geändert', push_erlaubt: 'hat Mitteilungen erlaubt', push_entzogen: 'hat Mitteilungen nicht mehr erlaubt', rolle_gegeben_administrator: 'hat zum Administrator gemacht', rolle_genommen_administrator: 'hat die Administratorrechte entzogen', person_geloescht: 'Eine Person ist ausgetreten', geloescht_durch_administrator: 'hat eine Person gelöscht',
+  tag_abgefragt: 'hat einen Tag abgefragt', freier_tag_eingetragen: 'hat einen freien Tag eingetragen', freier_tag_entfernt: 'hat einen freien Tag entfernt', va_kontakt_geaendert: 'hat den Kontakt des Verkehrsamts geändert', anstoss_gescheitert: '⚠️ Eine Mitteilung ließ sich nicht wiederholen' };
+const aktion = a => AKTION[a] || (a.startsWith('fehler_versand_') ? `⚠️ Fehler beim Verschicken (${a.slice(15)})` : a.startsWith('fehler_') ? `⚠️ Fehler im Kern (${a.slice(7)})` : a);
+const wannGenau = z => new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(z));
 const uhr = z => new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', hour: '2-digit', minute: '2-digit' }).format(z);
 const tagText = d => new Intl.DateTimeFormat('de-AT', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }).format(new Date(d + 'T00:00Z'));
 const wann = z => new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', dateStyle: 'medium' }).format(new Date(z));
@@ -19,10 +24,19 @@ export function verwaltung({ S, bub, keys, btn, h1, err, esc, zeile, toast, frag
   const offen = () => (S.einladungen || []).filter(e => !S.personen.some(p => p.mail.toLowerCase() === e.mail)); // die Liste kann einen Augenblick älter sein als die Personen
   const kl = p => (S.vkl?.person === p.person ? S.vkl.klassen : p.klassen || []);
 
-  const RUBRIK = { verw: 'menue', personen: 'verw', person: 'personen', pklassen: 'personen', einladen: 'verw', einladung: 'einladen', tagab: 'verw', ausw: 'verw' };
+  const RUBRIK = { verw: 'menue', personen: 'verw', person: 'personen', pklassen: 'personen', einladen: 'verw', einladung: 'einladen', tagab: 'verw', ausw: 'verw', betrieb: 'verw', freietage: 'betrieb', kontakt: 'betrieb', protokoll: 'betrieb' };
   const W = {
     verw: () => { const w = S.personen.filter(p => p.status === 'wartend').length; return bub(h1('Verwaltung') + zeile('geh', 'personen', '👥', 'Personen', w ? `<b>${w} ${w === 1 ? 'wartet' : 'warten'} auf Freischaltung</b>` : 'Freischalten, Klassen, Rechte, löschen') + zeile('geh', 'einladen', '✉️', 'Einladen', 'Neue Mailadressen zulassen')
-      + zeile('geh', 'tagab', '🔍', 'Tag abfragen', 'Wer ist verfügbar, frei oder eingeteilt?') + zeile('geh', 'ausw', '📊', 'Auswertung', 'Zahlen pro Monat, ohne Namen')); },
+      + zeile('geh', 'tagab', '🔍', 'Tag abfragen', 'Wer ist verfügbar, frei oder eingeteilt?') + zeile('geh', 'ausw', '📊', 'Auswertung', 'Zahlen pro Monat, ohne Namen')
+      + zeile('geh', 'betrieb', '⚙️', 'Betrieb', 'Freie Tage, Verkehrsamt, Sicherung, Protokoll')); },
+    betrieb: () => { const s = S.sicherung; return bub(h1('Betrieb') + zeile('geh', 'freietage', '🗓️', 'Freie Tage', 'Zusätzliche Tage ohne Prüfung') + zeile('geh', 'kontakt', '🏛️', 'Kontakt des Verkehrsamts', 'Mailadresse und Telefonnummern') + zeile('geh', 'protokoll', '📜', 'Protokoll', 'Verwaltung und Störungen'))
+      + bub(`<h2>Sicherung</h2>${!s ? '<p>Einen Moment …</p>' : `<div class="note ${s.stand === 'ok' ? '' : 'w'}">${{ ok: '✅ Die Sicherung läuft.', zu_alt: '⚠️ Die letzte Sicherung ist zu alt. Bitte im Google-Konto nachsehen, ob das Skript läuft.', nicht_eingerichtet: '⚠️ Die Sicherung ist noch nicht eingerichtet.' }[s.stand]}</div>${s.zuletzt ? `<p>Zuletzt am ${esc(wannGenau(s.zuletzt))} Uhr, alle 6 Stunden kommt eine neue dazu.</p>` : ''}`}`); },
+    freietage: () => { const b = S.betrieb; return bub(`${h1('Freie Tage')}<p>Sonntage und gesetzliche Feiertage kennt die App schon. Trag hier nur Tage ein, an denen es zusätzlich keine Prüfungen gibt.</p>
+      <form data-f="freietage" novalidate><div><label for="frd">Tag</label><input type="date" id="frd" name="datum" min="${heute()}"></div><div><label for="frb">Bezeichnung</label><input id="frb" name="bezeichnung" maxlength="60" autocomplete="off"></div>${err()}<button class="btn p">Eintragen</button></form>`)
+      + bub(`<h2>Eingetragen</h2>${!b ? '<p>Einen Moment …</p>' : b.freie_tage.map(t => zeile('vFreiWeg', t.datum, '🗓️', esc(lang(t.datum)), esc(t.bezeichnung) + '<br>Antippen zum Entfernen')).join('') || '<p class="mut">Keine zusätzlichen freien Tage.</p>'}`); },
+    kontakt: () => { const b = S.betrieb; return bub(`${h1('Kontakt des Verkehrsamts')}${!b ? '<p>Einen Moment …</p>' : `<p>Damit bereitet die App die Mail vor und zeigt die Nummern zum Anrufen.</p>${TESTBETRIEB ? '<div class="note w">Testbetrieb: Bitte noch nicht die echten Angaben eintragen, sonst landet eine Testmail beim Verkehrsamt.</div>' : ''}
+      <form data-f="kontakt" novalidate><div><label for="vam">Mailadresse</label><input id="vam" name="mail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" value="${esc(b.mail)}"></div><div><label for="vat2">Telefonnummern, mehrere mit Beistrich trennen</label><input id="vat2" name="telefon" autocomplete="off" maxlength="200" value="${esc(b.telefon)}"></div>${err()}<button class="btn p">Speichern</button></form>`}`); },
+    protokoll: () => { const l = S.protokoll; return bub(`${h1('Protokoll')}<p class="sm mut">Nur Verwaltung und Störungen, höchstens die letzten 200 Einträge. Wer Termine abgibt oder übernimmt, steht hier nicht.</p>${!l ? '<p>Einen Moment …</p>' : l.length ? `<dl>${l.map(p => `<div><dt>${esc(wannGenau(p.zeit))}</dt><dd>${p.von ? esc(p.von) + ' ' : ''}${esc(aktion(p.aktion))}${p.betrifft && p.betrifft !== p.von ? ': ' + esc(p.betrifft) : ''}${p.tag ? ': ' + esc(tagText(p.tag)) : ''}</dd></div>`).join('')}</dl>` : '<p>Noch keine Einträge.</p>'}`); },
     tagab: () => { const t = S.tagab;
       return bub(`${h1('Tag abfragen')}<form data-f="tagab" novalidate><div><label for="tagabd">Für welchen Tag?</label><input type="date" id="tagabd" name="datum" min="${heute()}" value="${esc(t?.datum || '')}"></div>${err()}<button class="btn p">Anzeigen</button></form><p class="sm mut">Jede Abfrage steht im Protokoll.</p>`)
         + (t ? bub(`<h2>${esc(lang(t.datum))}</h2><p class="sm mut">Stand ${esc(uhr(t.zeit))} Uhr</p><dl>${GRUPPEN.map(([i, n, z]) => { const l = t.personen.filter(p => z.includes(p.zustand)); return `<div><dt>${i} ${n} (${l.length})</dt><dd>${l.map(p => esc(p.name) + (p.zustand === 'noch_nicht_fix' ? ' <span class="mut">(noch nicht fix)</span>' : '')).join('<br>') || '<span class="mut">niemand</span>'}</dd></div>`; }).join('')}</dl><p class="sm mut">„Frei“ heißt nur, dass nichts eingetragen ist. Die Einteilung kennt die App nur, soweit sie eingetragen wurde.</p>`) : ''); },
@@ -80,6 +94,7 @@ export function verwaltung({ S, bub, keys, btn, h1, err, esc, zeile, toast, frag
     vKl(x) { const [i, k] = x.split(','), p = wer(i), g = kl(p); S.vkl = { person: p.person, klassen: KLASSEN.filter(q => (q === k) !== g.includes(q)) }; S.err = ''; zeig(); },
     async vKlSpeichern(i) { const p = wer(i); if (await tue(() => aendere('admin_klassen', { person: p.person, klassen: kl(p) }))) { S.vkl = null; await laden(); zurueck(); toast('Gespeichert.'); } },
     vMonat: ersetze,
+    vFreiWeg(d) { const t = S.betrieb.freie_tage.find(q => q.datum === d); frage('Freien Tag entfernen?', `<p class="big">${esc(lang(d))}</p><p>${esc(t.bezeichnung)}</p><p>An diesem Tag gibt es dann wieder Prüfungen. Kalendereinträge, die in der Nacht schon gelöscht wurden, kommen nicht zurück.</p>`, 'Ja, entfernen', 'Zurück', () => mach('admin_freier_tag_weg', { datum: d }, 'Entfernt.'), true); },
     vPushWahl() { S.vpush = !S.vpush; zeig(); },
     async vTeilen(m) {
       const text = einladung(m);
@@ -88,7 +103,14 @@ export function verwaltung({ S, bub, keys, btn, h1, err, esc, zeile, toast, frag
     },
     vWeg(m) { frage('Einladung zurücknehmen?', `<p>${esc(m)} kann sich dann nicht mehr anmelden.</p>`, 'Ja, zurücknehmen', 'Zurück', async () => { if (!await tue(() => aendere('admin_einladung_weg', { mail: m }))) return fehlerZeigen(); await laden(); zurueck(); toast('Zurückgenommen.'); }, true); }
   };
+  async function freiEintragen(datum, bezeichnung, bestaetigt) {
+    let r; if (!await tue(async () => { r = await aendere('admin_freier_tag', { datum, bezeichnung, bestaetigt }); })) return;
+    if (r.ergebnis === 'frage') return frage('An diesem Tag steht schon etwas', `<p class="big">${esc(lang(datum))}</p><p>${r.anzahl === 1 ? 'Ein Eintrag' : r.anzahl + ' Einträge'} in den Kalendern der Prüfer${r.eingeteilt ? `, davon ${r.eingeteilt} „eingeteilt“` : ''}. ${r.anzahl === 1 ? 'Er wird' : 'Sie werden'} in der Nacht gelöscht.</p>`, 'Trotzdem eintragen', 'Zurück', () => freiEintragen(datum, bezeichnung, true), true);
+    document.querySelectorAll('#frd, #frb').forEach(i => { i.value = ''; }); await laden(); toast('Eingetragen.');
+  }
   const F = {
+    freietage(d) { if (!/^\d{4}-\d\d-\d\d$/.test(d.datum)) { S.err = 'Bitte einen Tag wählen.'; return zeig(); } return freiEintragen(d.datum, d.bezeichnung, false); },
+    async kontakt(d) { if (await tue(() => aendere('admin_va_kontakt', { mail: d.mail, telefon: d.telefon }))) { await laden(); zurueck(); toast('Gespeichert.'); } },
     async tagab(d) {
       if (!/^\d{4}-\d\d-\d\d$/.test(d.datum)) { S.err = 'Bitte einen Tag wählen.'; return zeig(); }
       let r; S.tagab = null; if (await tue(async () => { r = await aendere('admin_tag', { datum: d.datum }); })) { S.tagab = { ...r, zeit: Date.now() }; zeig(); }
@@ -99,6 +121,8 @@ export function verwaltung({ S, bub, keys, btn, h1, err, esc, zeile, toast, frag
     }
   };
   const holen = async (v, x) => { S.personen = await befehl('admin_personen'); if (v === 'einladen' || v === 'einladung') S.einladungen = await befehl('admin_einladungen');
+    if (v === 'freietage' || v === 'kontakt') S.betrieb = await befehl('admin_betrieb');
+    if (v === 'protokoll') S.protokoll = await befehl('admin_protokoll');
     if (v === 'ausw') { const r = await befehl('admin_auswertung', { monat: x ? x + '-01' : null }); if (r.ergebnis === 'ok') S.ausw = r; else { toast('Für diesen Monat gibt es keine Auswertung.'); ersetze('ausw'); } } };
   const start = () => { const w = S.personen.filter(p => p.status === 'wartend'); return w.length ? bub(`<h2>Warten auf Freischaltung</h2>${w.map(personZeile).join('')}`) : ''; };
   return { RUBRIK, W, A, F, holen, start };

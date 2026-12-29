@@ -13,7 +13,7 @@ const KLASSEN = ['A', 'B', 'BE', 'C', 'CE', 'D', 'DE', 'F'];
 const NEU = () => ({ sicher: false, schritt: 0, name: '', telefon: '', klassen: ['A', 'B'], grund: '' });
 
 // ich: undefined = noch nicht geladen, null = angemeldet, aber noch keine Person
-const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, einladungen: null, vkl: null, vpush: false, tagab: null, ausw: null, push: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
+const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, einladungen: null, vkl: null, vpush: false, tagab: null, ausw: null, betrieb: null, protokoll: null, push: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
 const S = { ...LEER(), lage: 'laden', err: '', arbeitet: false, warte: null, neueVersion: false };
 
 /* ---------- Bausteine ---------- */
