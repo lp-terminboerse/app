@@ -11,7 +11,7 @@ const uhr = z => new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', h
 const tagText = d => new Intl.DateTimeFormat('de-AT', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }).format(new Date(d + 'T00:00Z'));
 const wann = z => new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', dateStyle: 'medium' }).format(new Date(z));
 
-export function verwaltung({ S, bub, keys, btn, h1, err, esc, zeile, toast, frage, zeig, geh, tue, aendere, laden, fehlerZeigen }) {
+export function verwaltung({ S, bub, keys, btn, h1, err, esc, zeile, toast, frage, zeig, geh, ersetze, zurueck, tue, aendere, laden, fehlerZeigen }) {
   const wer = i => S.personen.find(p => p.person === +i), istAdmin = p => (p.rollen || []).includes('administrator'), weg = () => bub(`${h1('Nicht gefunden')}<p>Das gibt es nicht mehr.</p>`);
   const personZeile = p => zeile('geh', 'person/' + p.person, STATUS[p.status][1], esc(p.name), STATUS[p.status][2] + (istAdmin(p) ? ', Administrator' : ''));
   const link = () => location.origin + location.pathname;
@@ -29,7 +29,7 @@ export function verwaltung({ S, bub, keys, btn, h1, err, esc, zeile, toast, frag
     ausw: x => { const a = S.ausw, m = x || heute().slice(0, 7); if (!a || a.monat !== m) return bub(`${h1('Auswertung')}<p>Einen Moment …</p>`);
       const d = (t, n) => `<div><dt>${t}</dt><dd>${n}</dd></div>`;
       return bub(`${h1('Auswertung ' + monatName(m))}<p class="sm mut">Nach Termindatum, ohne Namen.</p>${a.unvollstaendig ? '<div class="note w">Dieser Monat ist nicht mehr vollständig, ältere Termine sind schon gelöscht.</div>' : ''}<dl>${d('Abgaben', a.abgaben)}${d('Vergeben in Runde 1, an Verfügbare', a.runde1)}${d('Vergeben in Runde 2, an alle', a.runde2)}${d('Niemand gefunden', a.niemand)}${d('Zurückgezogen oder abgebrochen', a.zurueckgezogen)}${a.laufend ? d('Noch in Suche', a.laufend) : ''}${d('Erst nach der Einteilung abgegeben', a.nach_einteilung)}${d('Telefonisch gemeldete Zusagen', a.telefonisch)}${a.nicht_mehr ? d('Später „Habe ich nicht mehr“', a.nicht_mehr) : ''}</dl>`)
-        + bub(`<h2>Anderer Monat</h2><div class="two">${a.monate.map(q => `<button type="button" class="btn klein" data-a="geh" data-x="ausw/${q}" aria-pressed="${q === m}">${monatName(q)}</button>`).join('')}</div>`); },
+        + bub(`<h2>Anderer Monat</h2><div class="two">${a.monate.map(q => `<button type="button" class="btn klein" data-a="vMonat" data-x="ausw/${q}" aria-pressed="${q === m}">${monatName(q)}</button>`).join('')}</div>`); },
     personen: () => { const r = Object.keys(STATUS); return bub(`${h1('Personen')}<p>${r.map(s => `${STATUS[s][2]}: <b>${S.personen.filter(p => p.status === s).length}</b>`).join('<br>')}</p>`)
       + bub([...S.personen].sort((a, b) => r.indexOf(a.status) - r.indexOf(b.status)).map(personZeile).join('')); },
     person: x => {
@@ -75,17 +75,18 @@ export function verwaltung({ S, bub, keys, btn, h1, err, esc, zeile, toast, frag
       const p = wer(i); let r; if (!await tue(async () => { r = await aendere('admin_loeschen', { person: p.person, bestaetigt: false }); })) return fehlerZeigen();
       const t = r.termine || [];
       frage(`${esc(p.name)} löschen?`, `${t.length ? `<div class="note w"><b>Noch nicht fix:</b>${t.map(q => `<br>${esc(tagText(q.datum))}: ${q.ich === 'abgebend' ? 'gibt ab, das Angebot endet' : 'hat zugesagt, es wird weitergesucht'}`).join('')}<br>Die Kollegen werden verständigt.</div>` : ''}<p>Alle Daten der Person werden gelöscht. Das lässt sich nicht rückgängig machen. Für eine neue Teilnahme musst du sie neu einladen.</p>`,
-        'Ja, endgültig löschen', 'Zurück', async () => { if (!await tue(() => aendere('admin_loeschen', { person: p.person, bestaetigt: true }))) return fehlerZeigen(); await laden(); geh('personen'); toast('Gelöscht.'); }, true);
+        'Ja, endgültig löschen', 'Zurück', async () => { if (!await tue(() => aendere('admin_loeschen', { person: p.person, bestaetigt: true }))) return fehlerZeigen(); await laden(); zurueck(); toast('Gelöscht.'); }, true);
     },
     vKl(x) { const [i, k] = x.split(','), p = wer(i), g = kl(p); S.vkl = { person: p.person, klassen: KLASSEN.filter(q => (q === k) !== g.includes(q)) }; S.err = ''; zeig(); },
-    async vKlSpeichern(i) { const p = wer(i); if (await tue(() => aendere('admin_klassen', { person: p.person, klassen: kl(p) }))) { S.vkl = null; await laden(); geh('person/' + p.person); toast('Gespeichert.'); } },
+    async vKlSpeichern(i) { const p = wer(i); if (await tue(() => aendere('admin_klassen', { person: p.person, klassen: kl(p) }))) { S.vkl = null; await laden(); zurueck(); toast('Gespeichert.'); } },
+    vMonat: ersetze,
     vPushWahl() { S.vpush = !S.vpush; zeig(); },
     async vTeilen(m) {
       const text = einladung(m);
       try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Der Text ist kopiert.'); } }
       catch (e) { if (e.name !== 'AbortError') toast('Das ging nicht. Bitte markiere den Text und kopiere ihn.'); }
     },
-    vWeg(m) { frage('Einladung zurücknehmen?', `<p>${esc(m)} kann sich dann nicht mehr anmelden.</p>`, 'Ja, zurücknehmen', 'Zurück', async () => { if (!await tue(() => aendere('admin_einladung_weg', { mail: m }))) return fehlerZeigen(); await laden(); geh('einladen'); toast('Zurückgenommen.'); }, true); }
+    vWeg(m) { frage('Einladung zurücknehmen?', `<p>${esc(m)} kann sich dann nicht mehr anmelden.</p>`, 'Ja, zurücknehmen', 'Zurück', async () => { if (!await tue(() => aendere('admin_einladung_weg', { mail: m }))) return fehlerZeigen(); await laden(); zurueck(); toast('Zurückgenommen.'); }, true); }
   };
   const F = {
     async tagab(d) {
@@ -98,7 +99,7 @@ export function verwaltung({ S, bub, keys, btn, h1, err, esc, zeile, toast, frag
     }
   };
   const holen = async (v, x) => { S.personen = await befehl('admin_personen'); if (v === 'einladen' || v === 'einladung') S.einladungen = await befehl('admin_einladungen');
-    if (v === 'ausw') { const r = await befehl('admin_auswertung', { monat: x ? x + '-01' : null }); if (r.ergebnis === 'ok') S.ausw = r; else { toast('Für diesen Monat gibt es keine Auswertung.'); geh('ausw'); } } };
+    if (v === 'ausw') { const r = await befehl('admin_auswertung', { monat: x ? x + '-01' : null }); if (r.ergebnis === 'ok') S.ausw = r; else { toast('Für diesen Monat gibt es keine Auswertung.'); ersetze('ausw'); } } };
   const start = () => { const w = S.personen.filter(p => p.status === 'wartend'); return w.length ? bub(`<h2>Warten auf Freischaltung</h2>${w.map(personZeile).join('')}`) : ''; };
   return { RUBRIK, W, A, F, holen, start };
 }

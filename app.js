@@ -47,11 +47,12 @@ const iphoneImBrowser = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (
 let hinweisWeg = false;
 const homeHinweis = () => (iphoneImBrowser() && !hinweisWeg ? bub(`<h2>📱 Zuerst zum Home-Bildschirm hinzufügen</h2><p>Tippe auf das Teilen-Symbol und dann auf „Zum Home-Bildschirm“. Starte die App von dort und melde dich erst dann an. So musst du es nur einmal tun.</p><button type="button" class="lnk" data-a="hinweisWeg">Trotzdem hier anmelden</button>`) : '');
 
-const TEILE = { S, bub, keys, btn, h1, err, esc, zeile, toast, frage, zeig: x => zeig(x), geh: x => geh(x), tue: f => tue(f), aendere: (n, w) => aendere(n, w), laden: x => laden(x), fehlerZeigen: () => fehlerZeigen() };
+const TEILE = { S, bub, keys, btn, h1, err, esc, zeile, toast, frage, zeig: x => zeig(x), geh: x => geh(x), ersetze: x => ersetze(x), zurueck: () => A.zurueck(), tue: f => tue(f), aendere: (n, w) => aendere(n, w), laden: x => laden(x), fehlerZeigen: () => fehlerZeigen() };
 const K = kalender(TEILE), T = termine(TEILE), P = mitteilungen(TEILE), V = verwaltung(TEILE);
 
 /* ---------- Ansichten ---------- */
 const RUBRIK = { ...K.RUBRIK, ...T.RUBRIK, ...P.RUBRIK, ...V.RUBRIK, start: 'start', menue: 'menue', datenschutz: 'menue', einst: 'menue', name: 'menue', telefon: 'menue', klassen: 'menue', austritt: 'menue' };
+const wurzel = v => (RUBRIK[v] === v ? v : wurzel(RUBRIK[v])); // Hauptpunkt, zu dem eine Ansicht gehört
 const NAV = [['start', '📋', 'Start'], ['kalender', '📅', 'Kalender'], ['abgeben', '➡️', 'Abgeben'], ['menue', '☰', 'Menü']];
 
 const VOR = { // vor der Freischaltung
@@ -110,7 +111,7 @@ function zeig(neuerOrt) {
   const html = `<header class="kopf">${TESTBETRIEB ? '<div class="band">Testbetrieb, nur erfundene Personen und Termine</div>' : ''}${S.netz ? '<div class="netz" role="alert">Keine Verbindung. Was du siehst, ist vielleicht nicht mehr aktuell.</div>' : ''}
     <div>${drin && RUBRIK[v] !== v ? '<button type="button" data-a="zurueck">‹ Zurück</button>' : ''}<span class="av" aria-hidden="true">LP</span><div class="titel"><b>LP Terminbörse</b><span>${esc(new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()))}</span></div></div></header>
     <main>${S.neueVersion ? bub('<b>Es gibt eine neue Version.</b>' + btn('Jetzt laden', 'seiteNeu', '', 'p')) : ''}${inhalt}</main>
-    ${drin ? K.leiste(v, x) || `<nav class="nav" aria-label="Hauptmenü">${NAV.map(n => `<button type="button" data-a="geh" data-x="${n[0]}" ${RUBRIK[v] === n[0] ? 'aria-current="page"' : ''}><span aria-hidden="true">${n[1]}</span>${n[2]}</button>`).join('')}</nav>` : ''}`;
+    ${drin ? K.leiste(v, x) || `<nav class="nav" aria-label="Hauptmenü">${NAV.map(n => `<button type="button" data-a="geh" data-x="${n[0]}" ${wurzel(v) === n[0] ? 'aria-current="page"' : ''}><span aria-hidden="true">${n[1]}</span>${n[2]}</button>`).join('')}</nav>` : ''}`;
   if (html === zuletzt) return;
   // Beim Neuzeichnen bleiben Eingaben und Cursor erhalten.
   const f = document.activeElement?.id, werte = neuerOrt ? {} : Object.fromEntries([...document.querySelectorAll('#app input:not([type=file]), #app textarea')].map(i => [i.id, i.value]));
@@ -120,6 +121,9 @@ function zeig(neuerOrt) {
 }
 const lage = l => { S.lage = l; S.err = ''; zeig(true); };
 const geh = v => { S.err = ''; if (location.hash === '#' + v) zeig(true); else location.hash = v; };
+
+/** Wechselt die Ansicht, ohne einen Schritt für „Zurück“ anzulegen, z. B. für einen anderen Monat. */
+const ersetze = v => { S.err = ''; location.replace('#' + v); };
 
 /* ---------- Laden ---------- */
 let laedt = null, ziel = null; // ziel: Ansicht aus einer angetippten Mitteilung, geöffnet wird sie nach dem Laden
@@ -213,7 +217,7 @@ const A = {
       'Ja, endgültig löschen', 'Zurück', async () => { if (await tue(() => aendere('austreten'))) { await raus(); toast('Deine Daten sind gelöscht.'); } else fehlerZeigen(); }, true);
   }
 };
-async function gespeichert() { await laden(); geh('einst'); toast('Gespeichert.'); }
+async function gespeichert() { await laden(); A.zurueck(); toast('Gespeichert.'); }
 async function raus() { await loesen(); await abmelden(); merke(null); Object.assign(S, LEER()); history.replaceState(null, '', location.pathname); lage('mail'); }
 const F = {
   ...K.F, ...T.F, ...V.F,
