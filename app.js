@@ -249,14 +249,20 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('submit', e => { e.preventDefault(); if (!S.arbeitet) F[e.target.dataset.f]?.(Object.fromEntries(new FormData(e.target))); });
 let besucht = 0;
 addEventListener('beforeunload', e => { if (K.offen()) e.preventDefault(); });
-addEventListener('hashchange', () => { besucht++; if ($('#dlg').open) $('#dlg').close(); S.err = ''; const v = ort()[0]; if (S.ich && ['name', 'telefon', 'klassen'].includes(v) && !S.form[v]) S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; zeig(true); if (S.ich && (K.RUBRIK[v] || T.RUBRIK[v] || P.RUBRIK[v] || v === 'start')) laden(true); });
+/** Adresse aus einer angetippten Mitteilung: Ziel merken, Antippen quittieren, Adresse aufräumen. */
+function ausMitteilung() {
+  const m = /^#m=([^&]*)(?:&k=([0-9a-f-]{36}))?$/.exec(location.hash); if (!m) return false;
+  history.replaceState(null, '', location.pathname); ziel = m[1] || 'start';
+  if (m[2]) navigator.serviceWorker?.ready.then(r => r.active.postMessage({ geoeffnet: m[2] })).catch(() => { /* nur die Quittung fehlt */ });
+  return true;
+}
+addEventListener('hashchange', () => { besucht++; if (ausMitteilung()) return void laden(true); if ($('#dlg').open) $('#dlg').close(); S.err = ''; const v = ort()[0]; if (S.ich && ['name', 'telefon', 'klassen'].includes(v) && !S.form[v]) S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; zeig(true); if (S.ich && (K.RUBRIK[v] || T.RUBRIK[v] || P.RUBRIK[v] || v === 'start')) laden(true); });
 
 /* ---------- Start ---------- */
 // Bei offener App alle 20 Sekunden nachsehen, dazu beim Zurückkehren und wenn das Netz wieder da ist.
 const nachsehen = () => { if (document.visibilityState === 'visible' && !S.arbeitet && S.ich) laden(true); };
 setInterval(nachsehen, 20000); addEventListener('offline', nachsehen); document.addEventListener('visibilitychange', nachsehen); addEventListener('online', () => (S.lage === 'keinNetz' ? laden() : nachsehen()));
-ziel = location.hash.startsWith('#m=') ? location.hash.slice(3) || null : null;
-history.replaceState(null, '', location.pathname);
+if (!ausMitteilung()) history.replaceState(null, '', location.pathname);
 laden();
 if ('serviceWorker' in navigator) {
   const war = !!navigator.serviceWorker.controller;

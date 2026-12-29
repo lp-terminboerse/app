@@ -1,6 +1,6 @@
 // Hält die Dateien der App bereit, damit sie schnell und auch ohne Netz startet. Antworten des Kerns werden nie zwischengespeichert.
 // Fremde Speicher auf derselben Adresse (Push-Test) bleiben unberührt: Aufgeräumt wird nur, was mit "lp-app-" beginnt.
-const VERSION = '786ae3df2387', DATEIEN = ["","app.css","app.js","bilder/apple-touch-icon.png","bilder/badge.png","bilder/icon-192.png","bilder/icon-512.png","config.js","datenschutz.js","fremd/auth.js","index.html","kalender.js","kern.js","lesen.js","manifest.webmanifest","push.js","tage.js","termine.js"]; // werden beim Veröffentlichen eingetragen
+const VERSION = '334bce0147e9', DATEIEN = ["","app.css","app.js","bilder/apple-touch-icon.png","bilder/badge.png","bilder/icon-192.png","bilder/icon-512.png","config.js","datenschutz.js","fremd/auth.js","index.html","kalender.js","kern.js","lesen.js","manifest.webmanifest","push.js","tage.js","termine.js"]; // werden beim Veröffentlichen eingetragen
 const SPEICHER = 'lp-app-' + VERSION, BASIS = new URL('./', self.location).href;
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(SPEICHER);
@@ -37,12 +37,15 @@ async function nachreichen() {
   for (const q of await lager('readonly', s => s.getAll())) { if (Date.now() - q.zeit < 7 * 86400000) await melde(q); await lager('readwrite', s => s.delete(q.id)); }
 }
 self.addEventListener('push', e => {
-  let d = {}; try { d = e.data.json(); } catch { /* ohne Inhalt trotzdem anzeigen, das verlangen Apple und Google */ }
+  const selbst = !!e.notification; // Neuere iPhones zeigen die Mitteilung selbst an, hier bleibt nur die Quittung
+  let d = {}; try { d = selbst ? e.notification.data || {} : e.data.json(); } catch { /* ohne Inhalt trotzdem anzeigen, das verlangen Apple und Google */ }
   e.waitUntil(Promise.all([
-    self.registration.showNotification(d.titel || 'LP Terminbörse', { body: d.text || 'Es gibt etwas Neues in der App.', tag: d.marke || 'neu', renotify: !d.leise, silent: !!d.leise, icon: BASIS + 'bilder/icon-192.png', badge: BASIS + 'bilder/badge.png', lang: 'de', data: { kennung: d.kennung, ziel: d.ziel } }),
+    selbst || self.registration.showNotification(d.titel || 'LP Terminbörse', { body: d.text || 'Es gibt etwas Neues in der App.', tag: d.marke || 'neu', renotify: !d.leise, silent: !!d.leise, icon: BASIS + 'bilder/icon-192.png', badge: BASIS + 'bilder/badge.png', lang: 'de', data: { kennung: d.kennung, ziel: d.ziel } }),
     quittung(d.kennung, 'angekommen').catch(() => { /* kein Netz */ })
   ]));
 });
+// Hat das iPhone die App selbst geöffnet, meldet sie das Antippen hierher.
+self.addEventListener('message', e => { if (typeof e.data?.geoeffnet === 'string') e.waitUntil(quittung(e.data.geoeffnet, 'geoeffnet').catch(() => { /* kein Netz */ })); });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const { kennung, ziel } = e.notification.data || {};
   const oeffnen = async () => {
