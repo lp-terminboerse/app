@@ -12,7 +12,7 @@ const STATUS = { aktiv: ['v', '✅ aktiv'], wartend: ['w', '🕐 wartet auf Frei
 const NEU = () => ({ schritt: 0, name: '', telefon: '', klassen: ['A', 'B'], grund: '' });
 
 // ich: undefined = noch nicht geladen, null = angemeldet, aber noch keine Person
-const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
+const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
 const S = { ...LEER(), lage: 'laden', err: '', arbeitet: false, warte: null, neueVersion: false };
 
 /* ---------- Bausteine ---------- */
@@ -70,6 +70,7 @@ const VOR = { // vor der Freischaltung
     () => bub(`${h1('Welche Klassen prüfst du?')}<p>A und B sind schon gewählt. Mindestens eine ist Pflicht.</p>${klWahl(S.reg.klassen, 'regKl')}${err()}`) + keys(btn('Weiter', 'regWeiter', '', 'p'), btn('Zurück', 'regZurueck')),
     () => bub(`${h1('Was gilt für leere Tage?')}<p>Also für Tage, an denen du nichts einträgst. Umstellen kannst du das später jederzeit.</p>${err()}`) + keys(btn('⬜ Frei: Ich übernehme gern', 'regFertig', 'frei'), btn('⛔ Gesperrt: Ich gebe eher ab', 'regFertig', 'gesperrt'), btn('Zurück', 'regZurueck'))
   ][S.reg.schritt](),
+  zustimmung: () => bub(`${h1('Der Datenschutztext hat sich geändert')}<p>Bitte lies ihn und stimme neu zu. Vorher geht es nicht weiter.</p>${DATENSCHUTZ}${err()}`) + keys(btn('✅ Ich stimme zu', 'zustimmen', '', 'p'), btn('Abmelden', 'abmelden'), btn('Austreten und Daten löschen', 'austritt', '', 'rot')),
   nichtAktiv: () => bub({
     wartend: `${h1('Fast fertig')}<div class="note w">🕐 Ein Administrator schaltet dich frei. Schau später wieder herein, diese Seite aktualisiert sich von selbst.</div>`,
     inaktiv: `${h1('Dein Zugang ist deaktiviert')}<p>Du bekommst derzeit keine Anfragen. Bitte wende dich an einen Administrator.</p>`,
@@ -83,7 +84,7 @@ const W = { // Ansichten für Freigeschaltete
     const w = S.personen.filter(p => p.status === 'wartend');
     return bub(`${h1('Hallo ' + esc(S.ich.name.split(' ')[0]))}<p>Das steht bei dir gerade an.</p>`)
       + (S.vorschlaege.length ? bub(`<h2>Bitte prüfen</h2>${K.vorschlagZeilen()}`) : '') + T.start()
-      + (admin() && w.length ? bub(`<h2>Warten auf Freischaltung</h2>${w.map(personZeile).join('')}`) : '');
+      + (admin() && w.length ? bub(`<h2>Warten auf Freischaltung</h2>${w.map(personZeile).join('')}`) : '') + sicherungHinweis();
   },
   menue: () => bub(zeile('geh', 'nachrichten', '💬', 'Nachrichten', 'Was sich bei deinen Terminen getan hat') + zeile('geh', 'einst', '⚙️', 'Einstellungen', 'Name, Telefon, Klassen, leere Tage') + zeile('geh', 'datenschutz', '🔒', 'Datenschutz', 'Was gespeichert wird und wer es sieht')
     + (admin() ? zeile('geh', 'verw', '🛠', 'Verwaltung', 'Nur für Administratoren sichtbar') : '')) + keys(btn('Abmelden', 'abmelden'), btn('Austreten und Daten löschen', 'austritt', '', 'rot')),
@@ -100,6 +101,10 @@ const W = { // Ansichten für Freigeschaltete
     const [k, t] = STATUS[p.status], b = { wartend: [btn('✅ Freischalten', 'status', p.person + ',aktiv', 'p'), btn('❌ Ablehnen', 'status', p.person + ',abgelehnt', 'rot')], aktiv: [btn('⛔ Deaktivieren', 'status', p.person + ',inaktiv', 'rot')] }[p.status] || [btn('✅ Aktivieren', 'status', p.person + ',aktiv', 'p')];
     return bub(`${h1(esc(p.name))}<span class="tag ${k}">${t}</span><dl><div><dt>Telefon</dt><dd>${esc(p.telefon)}</dd></div><div><dt>Mail</dt><dd>${esc(p.mail)}</dd></div><div><dt>Klassen</dt><dd>${(p.klassen || []).join(', ')}</dd></div>${(p.rollen || []).includes('administrator') ? '<div><dt>Rolle</dt><dd>Administrator</dd></div>' : ''}</dl>`) + keys(...b);
   }
+};
+const sicherungHinweis = () => {
+  const s = admin() && S.sicherung; if (!s || s.stand === 'ok') return '';
+  return bub(`<h2>Sicherung</h2><div class="note w">${s.stand === 'nicht_eingerichtet' ? '⚠️ Die Sicherung ist noch nicht eingerichtet.' : `⚠️ ${s.zuletzt ? `Die letzte Sicherung war am ${esc(new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s.zuletzt)))}.` : 'Es gibt noch keine Sicherung.'} Bitte im Google-Konto nachsehen, ob das Skript läuft.`}</div><p class="sm mut">Nur für Administratoren sichtbar.</p>`);
 };
 const personZeile = p => zeile('geh', 'person/' + p.person, STATUS[p.status][1].split(' ')[0], esc(p.name), STATUS[p.status][1].replace(/^\S+ /, ''));
 
@@ -128,12 +133,18 @@ let laedt = null;
 /** Holt den Stand vom Kern. still: im Hintergrund, ohne die Ansicht zu wechseln, wenn nur das Netz fehlt. */
 let nochmal = false; // während des Ladens gewechselt: danach gleich noch einmal, damit die neue Ansicht ihre Daten bekommt
 function laden(still) { if (laedt) { nochmal = true; return laedt; } return laedt = ladenJetzt(still).then(async () => { while (nochmal) { nochmal = false; await ladenJetzt(true); } }).finally(() => { laedt = null; }); }
+/** Nach einer Wiederherstellung gibt es neue Anmeldekonten. Der Kern verbindet die Person dann über die bestätigte Mailadresse. */
+async function meinKonto() {
+  try { return await befehl('mein_konto'); }
+  catch (e) { if (e.art !== 'unbekannt' || S.lage === 'reg' || (await befehl('konto_verbinden')).ergebnis !== 'ok') throw e; return befehl('mein_konto'); }
+}
 async function ladenJetzt(still) {
   const vorher = S.lage;
   try {
-    const ich = await befehl('mein_konto'); S.ich = ich;
+    const ich = await meinKonto(); S.ich = ich;
+    if (!ich.zugestimmt.includes(FASSUNG)) { S.netz = false; S.lage = 'zustimmung'; return zeig(vorher !== 'zustimmung'); }
     const aktiv = ich.status === 'aktiv';
-    await Promise.all([admin() ? befehl('admin_personen').then(p => { S.personen = p; }) : (S.personen = []), aktiv ? K.holen(...ort()) : null, aktiv ? T.holen(...ort()) : null]);
+    await Promise.all([admin() ? befehl('admin_personen').then(p => { S.personen = p; }) : (S.personen = []), admin() ? befehl('sicherung_stand').then(x => { S.sicherung = x; }) : (S.sicherung = null), aktiv ? K.holen(...ort()) : null, aktiv ? T.holen(...ort()) : null]);
     S.netz = false; S.lage = ich.status === 'aktiv' ? 'drin' : 'nichtAktiv';
   } catch (e) { stoerung(e, still); }
   zeig(S.lage !== vorher);
@@ -189,6 +200,7 @@ const A = {
   regWeiter() { if (S.reg.schritt === 2 && !S.reg.klassen.length) { S.err = grundText('klasse_fehlt'); return zeig(); } S.reg.schritt++; S.err = ''; zeig(true); },
   regZurueck() { S.reg.schritt--; S.err = ''; zeig(true); },
   regKl(k) { S.reg.klassen = klDreh(S.reg.klassen, k); S.err = ''; zeig(); },
+  async zustimmen() { if (await tue(() => aendere('zustimmen', { textfassung: FASSUNG }))) await laden(); },
   regNein: () => frage('Nicht zustimmen?', '<p>Dann ist keine Teilnahme möglich. Du wirst abgemeldet, und deine Mailadresse wird innerhalb von 24 Stunden gelöscht.</p>', 'Abmelden', 'Zurück', raus),
   async regFertig(grund) {
     const { name, telefon, klassen } = S.reg;
