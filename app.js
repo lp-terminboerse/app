@@ -253,7 +253,7 @@ addEventListener('beforeunload', e => { if (K.offen()) e.preventDefault(); });
 function ausMitteilung() {
   const m = /^#m=([^&]*)(?:&k=([0-9a-f-]{36}))?$/.exec(location.hash); if (!m) return false;
   history.replaceState(null, '', location.pathname); ziel = m[1] || 'start';
-  if (m[2]) navigator.serviceWorker?.ready.then(r => r.active.postMessage({ geoeffnet: m[2] })).catch(() => { /* nur die Quittung fehlt */ });
+  if (m[2]) anSW({ geoeffnet: m[2] });
   return true;
 }
 addEventListener('hashchange', () => { besucht++; if (ausMitteilung()) return void laden(true); if ($('#dlg').open) $('#dlg').close(); S.err = ''; const v = ort()[0]; if (S.ich && ['name', 'telefon', 'klassen'].includes(v) && !S.form[v]) S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; zeig(true); if (S.ich && (K.RUBRIK[v] || T.RUBRIK[v] || P.RUBRIK[v] || v === 'start')) laden(true); });
@@ -262,7 +262,9 @@ addEventListener('hashchange', () => { besucht++; if (ausMitteilung()) return vo
 // Bei offener App alle 20 Sekunden nachsehen, dazu beim Zurückkehren und wenn das Netz wieder da ist.
 const nachsehen = () => { if (document.visibilityState === 'visible' && !S.arbeitet && S.ich) laden(true); };
 setInterval(nachsehen, 20000); addEventListener('offline', nachsehen); document.addEventListener('visibilitychange', nachsehen); addEventListener('online', () => (S.lage === 'keinNetz' ? laden() : nachsehen()));
-if (!ausMitteilung()) history.replaceState(null, '', location.pathname);
+const anSW = d => navigator.serviceWorker?.ready.then(r => r.active.postMessage(d)).catch(() => { /* geht auch ohne */ });
+if (!ausMitteilung()) { history.replaceState(null, '', location.pathname); anSW({ app: 'neu' }); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') anSW({ app: 'vorne' }); });
 laden();
 if ('serviceWorker' in navigator) {
   const war = !!navigator.serviceWorker.controller;
