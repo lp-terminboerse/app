@@ -52,7 +52,7 @@ export function termine({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tue
     const h = heute(), viel = ['start', 'abgeben'].includes(v);
     await Promise.all([befehl('meine_anfragen').then(r => { S.anfragen = r; }), befehl('meine_termine').then(r => { S.termine = r; }),
       viel ? befehl('mein_kalender', { von: h, bis: plus(h, VORAUS) }).then(r => { S.meine = r.filter(q => ['eingeteilt', 'boersentermin', 'noch_nicht_fix'].includes(q.zustand)); }) : (S.meine = null),
-      ['start', 'nachrichten'].includes(v) ? befehl('meine_nachrichten').then(r => { S.nachrichten = r; }) : null,
+      ['start', 'nachrichten', 'termin'].includes(v) ? befehl('meine_nachrichten').then(r => { S.nachrichten = r; }) : null,
       S.amt.geladen && v !== 'termin' ? null : befehl('va_kontakt').then(r => { S.amt = { ...r, geladen: true }; })]);
   }
 
@@ -117,7 +117,10 @@ export function termine({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tue
         <p>${a.frist ? `🕐 Bitte antworte bis <b>${wann(a.frist)}</b>. Danach wird der Nächste gefragt.` : '🕐 Mehrere Kollegen sind gefragt. Wer zuerst zusagt, übernimmt.'}</p>${err()}`) + keys(btn('✅ Übernehmen', 'zusagen', a.angebot, 'p'), btn('❌ Kann nicht', 'kannNicht', a.angebot));
     },
     termin: x => {
-      const t = finde(x); if (!t) return bub(`${h1('Nicht mehr aktuell')}<p>Dieser Termin ist nicht mehr bei dir.</p>`) + keys(weiter);
+      const t = finde(x); if (!t) { // Nach einem Abbruch ist der Termin weg. Warum, steht in der Nachricht dazu.
+        const n = S.nachrichten.find(q => q.angebot === +x && q.anlass === 'zusage_abgebrochen'); if (!n) return bub(`${h1('Nicht mehr aktuell')}<p>Dieser Termin ist nicht mehr bei dir.</p>`) + keys(weiter);
+        return bub(`${h1('Der Kollege hat abgebrochen')}<p class="big">${lang(n.datum)}</p><div class="note w"><b>Du musst nicht prüfen.</b> Der Termin ist nicht mehr bei dir.</div>${n.daten?.grund ? `<p><b>Grund:</b> ${esc(n.daten.grund)}</p>` : ''}${n.daten?.wieder_verfuegbar ? '<p>Dein ✅ ist im Kalender wieder eingetragen.</p>' : ''}`) + keys(weiter);
+      }
       const gebe = t.ich === 'abgebend', wer = esc(t.partner?.name || 'Ein Kollege');
       if (['runde1', 'runde2'].includes(t.status)) return bub(`${h1('Suche läuft')}${tagUndZeit(t)}${angaben(t)}<p class="note">🕐 ${t.status === 'runde1' ? '<b>Runde 1:</b> Wer an dem Tag verfügbar ist, wird einzeln gefragt.' : '<b>Runde 2:</b> Gefragt werden alle, die nicht gesperrt oder eingeteilt sind.'} Gesucht wird bis ${kurz(heute(new Date(t.ende_suche)))}, ${uhr(t.ende_suche)} Uhr.</p><p>Bis das Verkehrsamt informiert ist, bleibt der Termin bei dir.</p>`) + verteiler(t) + keys(btn('Angebot zurückziehen', 'zurueckziehen', t.angebot, 'rot'));
       if (t.status === 'zurueckgezogen') return bub(`${h1('Die Suche ist beendet')}${tagUndZeit(t)}<p>Der Termin bleibt bei dir.</p>`) + keys(weiter);
@@ -131,7 +134,7 @@ export function termine({ S, bub, keys, btn, h1, err, esc, zeile, zeig, geh, tue
       }
       if (gebe) return bub(`${h1('Erledigt, der Termin ist fix')}${tagUndZeit(t)}<div class="note v">✅ <b>${wer}</b> übernimmt.</div>${t.tag_frei ? '<p>Der Tag ist in deinem Kalender jetzt frei. Du könntest dafür Anfragen bekommen.</p>' : ''}`) + bub(`<h2>Dein Kollege</h2>${kontakt(t.partner)}`) + keys(t.tag_frei ? btn('⛔ Diesen Tag sperren', 'tagSperren', t.datum) : '', weiter);
       if (!t.noch) return bub(`${h1('Diesen Termin hast du nicht mehr')}${tagUndZeit(t)}`) + keys(weiter);
-      return bub(`${h1('Der Termin ist fix')}${tagUndZeit(t)}${angaben(t)}<div class="note v">📌 Das Verkehrsamt ist informiert. Der Termin steht als Börsentermin in deinem Kalender.</div>`) + keys(iphone() ? `<a class="btn p" href="${esc(kalenderLink(t))}" target="_blank" rel="noopener noreferrer">📅 In Handy-Kalender eintragen</a>` : btn('📅 In Handy-Kalender eintragen', 'ics', t.angebot, 'p'))
+      return bub(`${h1('Der Termin ist fix')}${tagUndZeit(t)}${angaben(t)}<div class="note v">📌 Das Verkehrsamt ist informiert. Der Termin steht als Börsentermin in deinem Kalender.</div>`) + keys(iphone() ? `<a class="btn p" href="${esc(kalenderLink(t))}" target="_blank" rel="noopener noreferrer">📅 In Handy-Kalender eintragen</a>` : btn('📅 In Handy-Kalender eintragen', 'ics', t.angebot, 'p'), iphone() ? '<p class="sm mut">Dein iPhone fragt nach, ob es die Kalendereinladung anzeigen darf. Tippe auf „Zulassen“.</p>' : '')
         + bub(`<h2>Übernommen von</h2>${kontakt(t.partner)}`) + (t.datum >= heute() && !laufend(t.datum) ? keys(btn('➡️ Weitergeben', 'abgTag', t.datum), btn('Habe ich nicht mehr', 'nichtMehr', t.angebot)) : laufend(t.datum) ? keys(btn('Du suchst gerade Ersatz', 'geh', 'termin/' + laufend(t.datum).angebot)) : '');
     },
     abbruch: x => {
