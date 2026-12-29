@@ -60,8 +60,11 @@ export function mitteilungen({ S, bub, keys, btn, h1, err, zeile, toast, tue, ae
     return laeuft ??= pruefe(S.ich).then(st => { S.push = st; zuletzt = Date.now(); }).finally(() => { laeuft = null; });
   };
   const amHandy = () => iphone() || android(), hier = () => S.push?.an && S.push.dieses;
-  const start = () => (S.push?.freigegeben && amHandy() && !S.push.an ? bub(`<h2>Mitteilungen</h2>${zeile('geh', 'mitteilungen', '🔔', S.push.gestoert ? 'Mitteilungen sind aus' : 'Mitteilungen einschalten', S.push.gestoert ? 'Bitte schalte sie neu ein' : 'Damit du Anfragen sofort siehst')}`) : '');
-  const menue = () => (S.push?.freigegeben ? zeile('geh', 'mitteilungen', '🔔', 'Mitteilungen', S.push.an ? 'eingeschaltet' : 'ausgeschaltet') : '');
+  const erlauben = () => (iphone() ? 'Öffne die iPhone-Einstellungen, dann „Mitteilungen“ und „LP Börse“, und erlaube sie dort.' : 'Halte das Symbol der App gedrückt, tippe auf „App-Info“ und dann auf „Benachrichtigungen“, und erlaube sie dort.');
+  // Das iPhone sagt der App nicht, wenn Mitteilungen in den Einstellungen gesperrt werden. Der Kern merkt es daran, dass keine Bestätigung kommt.
+  const fehlt = () => S.push?.freigegeben && S.push.an && S.push.ausgeblieben;
+  const start = () => (fehlt() ? bub(`<h2>Mitteilungen</h2><div class="note w">⚠️ Die letzte Mitteilung ist auf deinem Handy nicht angekommen.</div>${zeile('geh', 'mitteilungen', '🔔', 'Mitteilungen prüfen', 'Damit du keine Anfrage verpasst')}`) : S.push?.freigegeben && amHandy() && !S.push.an ? bub(`<h2>Mitteilungen</h2>${zeile('geh', 'mitteilungen', '🔔', S.push.gestoert ? 'Mitteilungen sind aus' : 'Mitteilungen einschalten', S.push.gestoert ? 'Bitte schalte sie neu ein' : 'Damit du Anfragen sofort siehst')}`) : '');
+  const menue = () => (S.push?.freigegeben ? zeile('geh', 'mitteilungen', '🔔', 'Mitteilungen', fehlt() ? '⚠️ bitte prüfen' : S.push.an ? 'eingeschaltet' : 'ausgeschaltet') : '');
 
   const testStand = () => { const t = S.push.test; if (!t) return ''; const alt = Date.now() - new Date(t.am) > 60000;
     return `<p class="note${t.angekommen ? ' v' : t.fehler || alt ? ' w' : ''}">Letzte Testnachricht: ${t.geoeffnet ? '✅ angekommen und geöffnet' : t.angekommen ? '✅ angekommen' : t.fehler ? '⚠️ nicht zugestellt' : t.gesendet ? (alt ? '⚠️ verschickt, aber noch keine Rückmeldung vom Handy' : '🕐 verschickt, warte auf das Handy') : '🕐 unterwegs'}.</p>`; };
@@ -70,12 +73,13 @@ export function mitteilungen({ S, bub, keys, btn, h1, err, zeile, toast, tue, ae
     if (!S.push.freigegeben) return bub(`${h1('Mitteilungen')}<p>Mitteilungen werden gerade getestet und später für alle freigeschaltet.</p>`);
     const kopf = `${h1('Mitteilungen')}<p>Du siehst Anfragen sofort, auch wenn die App zu ist. Am Sperrbildschirm stehen nur Anlass und Datum, keine Namen und keine Telefonnummern.</p>`;
     const test = S.push.an ? btn('Testnachricht an mich', 'pushTest') : '', aus = S.push.an || S.push.gestoert ? btn('Mitteilungen ausschalten', 'pushAus') : '';
+    if (fehlt()) return bub(`${kopf}<div class="note w">⚠️ Die letzte Mitteilung ist auf deinem Handy nicht angekommen.</div><p>War das Handy aus oder ohne Netz, ist das normal. Sonst prüfe bitte, ob Mitteilungen erlaubt sind: ${hier() ? erlauben() : 'in den Einstellungen des Handys, auf dem du sie eingeschaltet hast.'}</p><p>Schick dir danach eine Testnachricht. Kommt sie an, verschwindet dieser Hinweis.</p>${testStand()}${err()}`) + keys(test, !hier() && amHandy() && installiert() && kann() && Notification.permission !== 'denied' ? btn('🔔 Auf diesem Handy einschalten', 'pushAn') : '', aus);
     if (hier()) return bub(`${kopf}<div class="note v">✅ Auf diesem Handy eingeschaltet.</div>${testStand()}${err()}`) + keys(test, aus);
     const stand = S.push.an ? '<div class="note">Eingeschaltet auf einem anderen Handy. Es gilt immer nur das zuletzt eingeschaltete.</div>' + testStand() : S.push.gestoert ? '<div class="note w">⚠️ Dein Handy hat sich abgemeldet. Bitte schalte die Mitteilungen dort neu ein.</div>' : '';
     if (!amHandy()) return bub(`${kopf}${stand}<p>Einschalten kannst du sie nur am Handy.</p>${err()}`) + keys(test, aus);
     if (!installiert()) return bub(`${kopf}${stand}<h2>Zuerst die App installieren</h2><p>${iphone() ? 'Tippe auf das Teilen-Symbol und dann auf „Zum Home-Bildschirm“.' : 'Öffne das Menü ⋮ von Chrome und tippe auf „App installieren“ oder „Zum Startbildschirm hinzufügen“.'} Starte die App danach von dort und schalte die Mitteilungen dort ein.</p>${err()}`) + keys(test, aus);
     if (!kann()) return bub(`${kopf}${stand}<div class="note w">Dein Handy kann das noch nicht. ${iphone() ? 'Nötig ist iOS 16.4 oder neuer.' : 'Bitte aktualisiere Android und Chrome.'}</div>`) + keys(aus);
-    if (Notification.permission === 'denied') return bub(`${kopf}${stand}<div class="note w">⚠️ Mitteilungen sind am Handy gesperrt.</div><p>${iphone() ? 'Öffne die iPhone-Einstellungen, dann „Mitteilungen“ und „LP Börse“, und erlaube sie dort.' : 'Halte das Symbol der App gedrückt, tippe auf „App-Info“ und dann auf „Benachrichtigungen“, und erlaube sie dort.'} Öffne danach die App neu.</p>`) + keys(aus);
+    if (Notification.permission === 'denied') return bub(`${kopf}${stand}<div class="note w">⚠️ Mitteilungen sind am Handy gesperrt.</div><p>${erlauben()} Öffne danach die App neu.</p>`) + keys(aus);
     return bub(`${kopf}${stand}<p>Dein Handy fragt gleich, ob du Mitteilungen erlaubst.</p>${err()}`) + keys(btn(S.push.an ? '🔔 Auf diesem Handy einschalten' : '🔔 Einschalten', 'pushAn', '', 'p'), aus);
   } };
   const neu = async () => { S.push = await pruefe(S.ich); zuletzt = Date.now(); };
