@@ -256,5 +256,8 @@ laden();
 if ('serviceWorker' in navigator) {
   const war = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (war) { S.neueVersion = true; zeig(); } });
-  navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* geht auch ohne */ });
+  navigator.serviceWorker.register('sw.js', { scope: './' }).then(r => { // Auch eine lange offene Seite soll von einer neuen Version erfahren.
+    const pruefe = () => { if (document.visibilityState === 'visible') r.update().catch(() => { /* kein Netz */ }); };
+    setInterval(pruefe, 5 * 60000); document.addEventListener('visibilitychange', pruefe);
+  }).catch(() => { /* geht auch ohne */ });
 }
