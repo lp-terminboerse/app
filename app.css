@@ -83,3 +83,9 @@ dialog>div{display:grid;gap:12px}
 .sichern p{margin:0;font-size:15px;line-height:18px;text-align:center}
 .datei{position:absolute;width:1px;height:1px;opacity:0;padding:0;border:0}
 label.btn{margin:0;cursor:pointer}.datei:focus-visible+label{outline:4px solid #e08a00;outline-offset:2px}
+a.btn{text-decoration:none}
+summary{min-height:44px;padding:8px 0;color:var(--pri);font-weight:600;cursor:pointer}
+.mail{white-space:pre-wrap;border:1px solid var(--lin);border-radius:10px;padding:12px;font-size:16px;user-select:text;-webkit-user-select:text}
+.zeile .tag{margin-top:4px}
+div.zeile>span:last-child{color:inherit;font-weight:400}
+.nw{white-space:nowrap}

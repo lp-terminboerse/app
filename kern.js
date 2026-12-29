@@ -60,7 +60,10 @@ const GRUND = {
   name_fehlt: 'Bitte Vor- und Nachnamen eingeben.', telefon_ungueltig: 'Bitte eine gültige Telefonnummer eingeben.', mail_ungueltig: 'Die Mailadresse ist ungültig.',
   klasse_fehlt: 'Bitte mindestens eine Klasse wählen.', klasse_unbekannt: 'Diese Klasse gibt es nicht.', grundeinstellung_fehlt: 'Bitte wählen, was für leere Tage gilt.',
   zustimmung_fehlt: 'Ohne Zustimmung ist keine Anmeldung möglich.', schon_angemeldet: 'Du bist schon angemeldet.',
-  letzter_administrator: 'Das geht nicht: Es muss immer mindestens ein Administrator übrig bleiben.', nicht_gefunden: 'Diese Person gibt es nicht mehr.', keine_berechtigung: 'Dafür fehlt dir die Berechtigung.',
-  monat_vorbei: 'Dieser Monat ist schon vorbei.', monat_noch_nicht_offen: 'Die Einteilung für diesen Monat lässt sich noch nicht eintragen.', monat_zu_weit_weg: 'Dieser Monat ist zu weit weg.', tag_nicht_im_monat: 'Ein Tag liegt nicht in diesem Monat.', tage_fehlen: 'Es ist kein Tag gewählt.', vorschlag_nicht_mehr_aktuell: 'Dieser Vorschlag ist nicht mehr aktuell.'
+  letzter_administrator: 'Das geht nicht: Es muss immer mindestens ein Administrator übrig bleiben.', nicht_gefunden: 'Das gibt es nicht mehr.', keine_berechtigung: 'Dafür fehlt dir die Berechtigung.',
+  monat_vorbei: 'Dieser Monat ist schon vorbei.', monat_noch_nicht_offen: 'Die Einteilung für diesen Monat lässt sich noch nicht eintragen.', monat_zu_weit_weg: 'Dieser Monat ist zu weit weg.', tag_nicht_im_monat: 'Ein Tag liegt nicht in diesem Monat.', tage_fehlen: 'Es ist kein Tag gewählt.', vorschlag_nicht_mehr_aktuell: 'Dieser Vorschlag ist nicht mehr aktuell.',
+  kein_pruefungstag: 'An diesem Tag gibt es keine Prüfungen (Sonntag oder Feiertag).', zu_knapp: 'Für diesen Tag ist es zu spät. Bitte ruf beim Verkehrsamt an.', angebot_laeuft_schon: 'Für diesen Tag suchst du schon Ersatz.',
+  noch_nicht_fix: 'Dieser Termin ist noch nicht fix. Erst muss das Verkehrsamt informiert sein.', hinweise_zu_lang: 'Die Hinweise sind zu lang, höchstens 500 Zeichen.', grund_zu_lang: 'Der Grund ist zu lang, höchstens 500 Zeichen.',
+  nicht_mehr_aktiv: 'Leider zu spät: Der Termin ist schon vergeben oder die Anfrage nicht mehr offen.', nicht_moeglich: 'Das geht nicht mehr: Dieser Tag passt bei dir nicht mehr.', nicht_mehr_moeglich: 'Das geht nicht mehr, der Stand hat sich geändert.', eigenes_angebot_laeuft: 'Du suchst für diesen Tag gerade Ersatz. Zieh zuerst dein Angebot zurück.'
 };
 export const grundText = g => GRUND[g] || 'Das ist nicht möglich.';
