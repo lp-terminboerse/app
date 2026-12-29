@@ -64,6 +64,7 @@ const GRUND = {
   monat_vorbei: 'Dieser Monat ist schon vorbei.', monat_noch_nicht_offen: 'Die Einteilung für diesen Monat lässt sich noch nicht eintragen.', monat_zu_weit_weg: 'Dieser Monat ist zu weit weg.', tag_nicht_im_monat: 'Ein Tag liegt nicht in diesem Monat.', tage_fehlen: 'Es ist kein Tag gewählt.', vorschlag_nicht_mehr_aktuell: 'Dieser Vorschlag ist nicht mehr aktuell.',
   kein_pruefungstag: 'An diesem Tag gibt es keine Prüfungen (Sonntag oder Feiertag).', zu_knapp: 'Für diesen Tag ist es zu spät. Bitte ruf beim Verkehrsamt an.', angebot_laeuft_schon: 'Für diesen Tag suchst du schon Ersatz.',
   noch_nicht_fix: 'Dieser Termin ist noch nicht fix. Erst muss das Verkehrsamt informiert sein.', hinweise_zu_lang: 'Die Hinweise sind zu lang, höchstens 500 Zeichen.', grund_zu_lang: 'Der Grund ist zu lang, höchstens 500 Zeichen.',
-  nicht_mehr_aktiv: 'Leider zu spät: Der Termin ist schon vergeben oder die Anfrage nicht mehr offen.', nicht_moeglich: 'Das geht nicht mehr: Dieser Tag passt bei dir nicht mehr.', nicht_mehr_moeglich: 'Das geht nicht mehr, der Stand hat sich geändert.', eigenes_angebot_laeuft: 'Du suchst für diesen Tag gerade Ersatz. Zieh zuerst dein Angebot zurück.'
+  nicht_mehr_aktiv: 'Leider zu spät: Der Termin ist schon vergeben oder die Anfrage nicht mehr offen.', nicht_moeglich: 'Das geht nicht mehr: Dieser Tag passt bei dir nicht mehr.', nicht_mehr_moeglich: 'Das geht nicht mehr, der Stand hat sich geändert.', push_aus: 'Mitteilungen sind ausgeschaltet.', push_test_zu_oft: 'Bitte warte kurz, bevor du noch eine Testnachricht schickst.',
+  eigenes_angebot_laeuft: 'Du suchst für diesen Tag gerade Ersatz. Zieh zuerst dein Angebot zurück.'
 };
 export const grundText = g => GRUND[g] || 'Das ist nicht möglich.';

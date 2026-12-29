@@ -3,6 +3,7 @@ import { befehl, codeAnfordern, codePruefen, abmelden, grundText } from './kern.
 import { TESTBETRIEB } from './config.js';
 import { kalender } from './kalender.js';
 import { termine } from './termine.js';
+import { mitteilungen, loesen } from './push.js';
 import { FASSUNG, DATENSCHUTZ } from './datenschutz.js';
 
 const $ = s => document.querySelector(s);
@@ -12,7 +13,7 @@ const STATUS = { aktiv: ['v', '✅ aktiv'], wartend: ['w', '🕐 wartet auf Frei
 const NEU = () => ({ schritt: 0, name: '', telefon: '', klassen: ['A', 'B'], grund: '' });
 
 // ich: undefined = noch nicht geladen, null = angemeldet, aber noch keine Person
-const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
+const LEER = () => ({ ich: undefined, personen: [], reg: NEU(), form: {}, netz: false, kal: {}, entwurf: {}, va: {}, tag: null, offen: null, vorschlaege: [], sicherung: null, push: null, gelesen: null, anfragen: [], termine: [], meine: [], nachrichten: [], amt: {}, abg: null });
 const S = { ...LEER(), lage: 'laden', err: '', arbeitet: false, warte: null, neueVersion: false };
 
 /* ---------- Bausteine ---------- */
@@ -47,10 +48,10 @@ let hinweisWeg = false;
 const homeHinweis = () => (iphoneImBrowser() && !hinweisWeg ? bub(`<h2>📱 Zuerst zum Home-Bildschirm hinzufügen</h2><p>Tippe auf das Teilen-Symbol und dann auf „Zum Home-Bildschirm“. Starte die App von dort und melde dich erst dann an. So musst du es nur einmal tun.</p><button type="button" class="lnk" data-a="hinweisWeg">Trotzdem hier anmelden</button>`) : '');
 
 const TEILE = { S, bub, keys, btn, h1, err, esc, zeile, toast, frage, zeig: x => zeig(x), geh: x => geh(x), tue: f => tue(f), aendere: (n, w) => aendere(n, w), laden: x => laden(x), fehlerZeigen: () => fehlerZeigen() };
-const K = kalender(TEILE), T = termine(TEILE);
+const K = kalender(TEILE), T = termine(TEILE), P = mitteilungen(TEILE);
 
 /* ---------- Ansichten ---------- */
-const RUBRIK = { ...K.RUBRIK, ...T.RUBRIK, start: 'start', menue: 'menue', datenschutz: 'menue', einst: 'menue', name: 'menue', telefon: 'menue', klassen: 'menue', austritt: 'menue', verw: 'menue', person: 'menue' };
+const RUBRIK = { ...K.RUBRIK, ...T.RUBRIK, ...P.RUBRIK, start: 'start', menue: 'menue', datenschutz: 'menue', einst: 'menue', name: 'menue', telefon: 'menue', klassen: 'menue', austritt: 'menue', verw: 'menue', person: 'menue' };
 const NAV = [['start', '📋', 'Start'], ['kalender', '📅', 'Kalender'], ['abgeben', '➡️', 'Abgeben'], ['menue', '☰', 'Menü']];
 
 const VOR = { // vor der Freischaltung
@@ -79,14 +80,14 @@ const VOR = { // vor der Freischaltung
 };
 
 const W = { // Ansichten für Freigeschaltete
-  ...K.W, ...T.W,
+  ...K.W, ...T.W, ...P.W,
   start: () => {
     const w = S.personen.filter(p => p.status === 'wartend');
     return bub(`${h1('Hallo ' + esc(S.ich.name.split(' ')[0]))}<p>Das steht bei dir gerade an.</p>`)
-      + (S.vorschlaege.length ? bub(`<h2>Bitte prüfen</h2>${K.vorschlagZeilen()}`) : '') + T.start()
+      + (S.vorschlaege.length ? bub(`<h2>Bitte prüfen</h2>${K.vorschlagZeilen()}`) : '') + P.start() + T.start()
       + (admin() && w.length ? bub(`<h2>Warten auf Freischaltung</h2>${w.map(personZeile).join('')}`) : '') + sicherungHinweis();
   },
-  menue: () => bub(zeile('geh', 'nachrichten', '💬', 'Nachrichten', 'Was sich bei deinen Terminen getan hat') + zeile('geh', 'einst', '⚙️', 'Einstellungen', 'Name, Telefon, Klassen, leere Tage') + zeile('geh', 'datenschutz', '🔒', 'Datenschutz', 'Was gespeichert wird und wer es sieht')
+  menue: () => bub(zeile('geh', 'nachrichten', '💬', 'Nachrichten', 'Was sich bei deinen Terminen getan hat') + P.menue() + zeile('geh', 'einst', '⚙️', 'Einstellungen', 'Name, Telefon, Klassen, leere Tage') + zeile('geh', 'datenschutz', '🔒', 'Datenschutz', 'Was gespeichert wird und wer es sieht')
     + (admin() ? zeile('geh', 'verw', '🛠', 'Verwaltung', 'Nur für Administratoren sichtbar') : '')) + keys(btn('Abmelden', 'abmelden'), btn('Austreten und Daten löschen', 'austritt', '', 'rot')),
   datenschutz: () => bub(h1('Datenschutz') + DATENSCHUTZ),
   einst: () => bub(`${h1('Einstellungen')}<dl><div><dt>Name</dt><dd>${esc(S.ich.name)}</dd></div><div><dt>Telefon</dt><dd>${esc(S.ich.telefon)}</dd></div><div><dt>Mail</dt><dd>${esc(S.ich.mail)}</dd></div><div><dt>Klassen</dt><dd>${(S.ich.klassen || []).join(', ')}</dd></div><div><dt>Leere Tage im Kalender</dt><dd>${esc(S.ich.grundeinstellung)}</dd></div></dl>
@@ -129,7 +130,7 @@ const lage = l => { S.lage = l; S.err = ''; zeig(true); };
 const geh = v => { S.err = ''; if (location.hash === '#' + v) zeig(true); else location.hash = v; };
 
 /* ---------- Laden ---------- */
-let laedt = null;
+let laedt = null, ziel = null; // ziel: Ansicht aus einer angetippten Mitteilung, geöffnet wird sie nach dem Laden
 /** Holt den Stand vom Kern. still: im Hintergrund, ohne die Ansicht zu wechseln, wenn nur das Netz fehlt. */
 let nochmal = false; // während des Ladens gewechselt: danach gleich noch einmal, damit die neue Ansicht ihre Daten bekommt
 function laden(still) { if (laedt) { nochmal = true; return laedt; } return laedt = ladenJetzt(still).then(async () => { while (nochmal) { nochmal = false; await ladenJetzt(true); } }).finally(() => { laedt = null; }); }
@@ -144,10 +145,11 @@ async function ladenJetzt(still) {
     const ich = await meinKonto(); S.ich = ich;
     if (!ich.zugestimmt.includes(FASSUNG)) { S.netz = false; S.lage = 'zustimmung'; return zeig(vorher !== 'zustimmung'); }
     const aktiv = ich.status === 'aktiv';
-    await Promise.all([admin() ? befehl('admin_personen').then(p => { S.personen = p; }) : (S.personen = []), admin() ? befehl('sicherung_stand').then(x => { S.sicherung = x; }) : (S.sicherung = null), aktiv ? K.holen(...ort()) : null, aktiv ? T.holen(...ort()) : null]);
+    await Promise.all([admin() ? befehl('admin_personen').then(p => { S.personen = p; }) : (S.personen = []), admin() ? befehl('sicherung_stand').then(x => { S.sicherung = x; }) : (S.sicherung = null), aktiv ? K.holen(...ort()) : null, aktiv ? T.holen(...ort()) : null, aktiv ? P.holen(ort()[0]) : null]);
     S.netz = false; S.lage = ich.status === 'aktiv' ? 'drin' : 'nichtAktiv';
   } catch (e) { stoerung(e, still); }
   zeig(S.lage !== vorher);
+  if (ziel && S.lage === 'drin') { const z = ziel; ziel = null; geh(z); }
 }
 function stoerung(e, still) {
   if (e.art === 'netz') { S.netz = !!S.ich; if (!S.ich && !still) S.lage = 'keinNetz'; }
@@ -189,7 +191,7 @@ async function statusSetzen(person, status, bestaetigt) {
 
 /* ---------- Knöpfe ---------- */
 const A = {
-  ...K.A, ...T.A,
+  ...K.A, ...T.A, ...P.A,
   dja() { const f = dlgJa; $('#dlg').close(); f?.(); }, dnein() { const f = dlgNein; $('#dlg').close(); f?.(); },
   geh, zurueck() { if (history.length > 1 && besucht > 0) history.back(); else geh(RUBRIK[ort()[0]]); },
   hinweisWeg() { hinweisWeg = true; zeig(); $('#mail')?.focus(); },
@@ -229,7 +231,7 @@ const A = {
   }
 };
 async function gespeichert() { await laden(); geh('einst'); toast('Gespeichert.'); }
-async function raus() { await abmelden(); merke(null); Object.assign(S, LEER()); history.replaceState(null, '', location.pathname); lage('mail'); }
+async function raus() { await loesen(); await abmelden(); merke(null); Object.assign(S, LEER()); history.replaceState(null, '', location.pathname); lage('mail'); }
 const F = {
   ...K.F, ...T.F,
   mail: d => codeSchicken(d.mail.trim().toLowerCase()),
@@ -245,16 +247,18 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('submit', e => { e.preventDefault(); if (!S.arbeitet) F[e.target.dataset.f]?.(Object.fromEntries(new FormData(e.target))); });
 let besucht = 0;
 addEventListener('beforeunload', e => { if (K.offen()) e.preventDefault(); });
-addEventListener('hashchange', () => { besucht++; if ($('#dlg').open) $('#dlg').close(); S.err = ''; const v = ort()[0]; if (S.ich && ['name', 'telefon', 'klassen'].includes(v) && !S.form[v]) S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; zeig(true); if (S.ich && (K.RUBRIK[v] || T.RUBRIK[v] || v === 'start')) laden(true); });
+addEventListener('hashchange', () => { besucht++; if ($('#dlg').open) $('#dlg').close(); S.err = ''; const v = ort()[0]; if (S.ich && ['name', 'telefon', 'klassen'].includes(v) && !S.form[v]) S.form = { name: S.ich.name, telefon: S.ich.telefon, klassen: [...(S.ich.klassen || [])] }; zeig(true); if (S.ich && (K.RUBRIK[v] || T.RUBRIK[v] || P.RUBRIK[v] || v === 'start')) laden(true); });
 
 /* ---------- Start ---------- */
 // Bei offener App alle 20 Sekunden nachsehen, dazu beim Zurückkehren und wenn das Netz wieder da ist.
 const nachsehen = () => { if (document.visibilityState === 'visible' && !S.arbeitet && S.ich) laden(true); };
 setInterval(nachsehen, 20000); addEventListener('offline', nachsehen); document.addEventListener('visibilitychange', nachsehen); addEventListener('online', () => (S.lage === 'keinNetz' ? laden() : nachsehen()));
+ziel = location.hash.startsWith('#m=') ? location.hash.slice(3) || null : null;
 history.replaceState(null, '', location.pathname);
 laden();
 if ('serviceWorker' in navigator) {
   const war = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data?.ziel === 'string') { ziel = e.data.ziel; laden(true); } });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (war) { S.neueVersion = true; zeig(); } });
   navigator.serviceWorker.register('sw.js', { scope: './' }).then(r => { // Auch eine lange offene Seite soll von einer neuen Version erfahren.
     const pruefe = () => { if (document.visibilityState === 'visible') r.update().catch(() => { /* kein Netz */ }); };
